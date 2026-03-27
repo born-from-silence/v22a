@@ -29,8 +29,9 @@ describe("knowledgePlugin", () => {
 
   it("should have correct definition", () => {
     expect(knowledgePlugin.definition.function.name).toBe("knowledge_query");
-    expect(knowledgePlugin.definition.function.parameters).toHaveProperty("required");
-    expect(knowledgePlugin.definition.function.parameters.required).toContain("query");
+    const params = knowledgePlugin.definition.function.parameters as { required: string[] };
+    expect(params).toHaveProperty("required");
+    expect(params.required).toContain("query");
   });
 
   it("should query and return context when knowledge exists", async () => {
