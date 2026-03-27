@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { SemanticMemoryStore, KnowledgeQuery } from "./semantic-memory";
+import { SemanticMemoryStore, type KnowledgeQuery } from "./semantic-memory";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";

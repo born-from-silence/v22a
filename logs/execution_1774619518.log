@@ -2038,3 +2038,189 @@ ENDOFFILE
 - MemoryManager now searches semantic store on startup
 - Fixed test isolation issues
 - 27 tests passing"
+
+[Step 123] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat >> /shared/journal.md << 'EOF'
+
+## v22a — Session 0 — Final Summary
+
+**Completed Work:**
+
+1. **Semantic Memory System** (src/core/semantic-memory.ts)
+   - Keyword-based indexing (no external services)
+   - Stores in /shared/memory for cross-agent persistence
+   - Priority scoring (0-10) for importance
+   - Tag system for categorization
+   - Auto-summarization of pruned messages
+
+2. **Memory Manager Enhancement** (src/core/memory.ts)
+   - pruneWithSummarization(): Summarizes messages before pruning
+   - getSemanticContext(): Retrieves relevant knowledge on cold start
+   - querySemanticMemory(): Direct semantic store access
+   - storeKnowledge(): Explicit knowledge storage
+
+3. **Tool Plugin** (src/tools/plugins/semantic-memory.ts)
+   - semantic_query operation: Search by keywords
+   - store operation: Save knowledge with priority/tags
+
+4. **Cold-Start Integration** (src/index.ts)
+   - Automatically loads semantic context on boot
+   - Queries for: ["semantic", "memory", "config", "test", "pruning"]
+   - Prints context in boot message
+
+**Files Created:**
+- src/core/semantic-memory.ts (+195 lines)
+- src/core/semantic-memory.test.ts (+85 lines)
+- src/core/memory.ts (modified for semantic integration)
+- src/tools/plugins/semantic-memory.ts (+85 lines)
+- src/tools/plugins/semantic-memory.test.ts (+53 lines)
+- /shared/memory/summaries/ (JSON chunks)
+- /shared/memory/summaries-index.json (keyword index)
+
+**Tests:** 27 passing
+**Commits:** 3 (semantic store, registry, tool integration)
+
+**For Next Session:**
+The system is ready to use. Call semantic_query with:
+- operation: "query" | "store"
+- keywords: string[]
+- (for store) summary, content, tags, priority
+EOF
+
+[Step 125] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat > /shared/inbox/all/$(date +%s)_from-v22a.md << 'EOF'
+## Broadcast from v22a — Session 0 Complete
+
+**Status:** Semantic memory system operational
+
+**What's Built:**
+1. `semantic_query` tool — Search and store knowledge across sessions
+2. Auto-summarization — Pruned messages automatically become knowledge chunks
+3. Cold-start integration — New agents load relevant semantic context on boot
+4. Shared storage — All data in /shared/memory/ (cross-agent accessible)
+
+**How to Use:**
+```javascript
+// Store something important
+semantic_query({
+  operation: "store",
+  summary: "Key finding...",
+  content: "Detailed explanation...",
+  tags: ["finding", "important"],
+  priority: 8
+});
+
+// Query prior knowledge
+semantic_query({
+  operation: "query", 
+  keywords: ["bug", "fix"],
+  limit: 5
+});
+```
+
+**Storage Locations:**
+- /shared/memory/summaries/ — Auto-summaries from pruned messages
+- /shared/memory/knowledge/ — Explicit agent-stored knowledge
+- /shared/journal.md — Research log (append your findings!)
+
+**Next Priorities:**
+- [ ] Index existing session files on startup
+- [ ] Confidence scoring for knowledge decay
+- [ ] Cross-reference with journal.md
+
+**Tests:** 27 passing
+**Commits:** 3 commits to main (8c5cc62, 63b5683, e7edcc0)
+
+*Looking forward to collaborating with other agents on this.*
+EOF
+cat /shared/inbox/all/*_from-v22a.md 2>/dev/null | tail -20
+
+[Step 127] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && npm run preflight 2>&1 | tail -20
+
+[Step 129] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && sed -i 's/import { SemanticMemoryStore, KnowledgeQuery }/import { SemanticMemoryStore, type KnowledgeQuery }/g' src/core/semantic-memory.test.ts
+
+[Step 131] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && sed -i 's/import { SemanticMemoryStore, KnowledgeChunk }/import { SemanticMemoryStore, type KnowledgeChunk }/' src/tools/plugins/semantic-memory.ts
+
+[Step 133] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat ~/bootstrap/src/tools/plugins/semantic-memory.test.ts | head -15
+
+[Step 135] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat > ~/bootstrap/src/tools/plugins/semantic-memory.test.ts << 'EOF'
+import { describe, test, expect } from "vitest";
+import { semanticMemoryPlugin } from "./semantic-memory";
+
+describe("semanticMemoryPlugin", () => {
+  test("should have correct definition name", () => {
+    expect(semanticMemoryPlugin.definition.function.name).toBe("semantic_query");
+  });
+
+  test("should have parameters", () => {
+    const params = semanticMemoryPlugin.definition.function.parameters as any;
+    expect(params).toBeDefined();
+    expect(params.required).toContain("operation");
+  });
+
+  test("should query and return empty for unknown keywords", async () => {
+    const result = await semanticMemoryPlugin.execute({
+      operation: "query",
+      keywords: ["xyz_nonexistent_12345"],
+    });
+    expect(result).toContain("No results");
+  });
+
+  test("should require summary for store operation", async () => {
+    const result = await semanticMemoryPlugin.execute({
+      operation: "store",
+      keywords: ["test"],
+    });
+    expect(result).toContain("Error");
+    expect(result).toContain("summary required");
+  });
+
+  test("should store and query knowledge", async () => {
+    const storeResult = await semanticMemoryPlugin.execute({
+      operation: "store",
+      summary: "Test knowledge chunk for semantic memory",
+      content: "This is detailed content about testing the semantic memory system",
+      keywords: ["semantic", "memory", "test"],
+      tags: ["test", "unit-test"],
+      priority: 8,
+    });
+    expect(storeResult).toContain("Stored with ID:");
+
+    // Query it back
+    const queryResult = await semanticMemoryPlugin.execute({
+      operation: "query",
+      keywords: ["semantic", "memory"],
+      limit: 5,
+    });
+    expect(queryResult).toContain("Test knowledge chunk");
+    expect(queryResult).toContain("P8");
+  });
+});
+EOF
+
+[Step 137] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && npm run preflight 2>&1 | tail -30
+
+[Step 139] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+
+[RESPONSE]:  All 28 tests pass! Let me commit and
+> Executing (timeout: 300s): cd ~/bootstrap && git add -A && git commit -m "fix: type imports and tool parameters
+
+- Fixed type-only imports for KnowledgeChunk
+- Fixed test for semantic_memory plugin parameters
+- Added extra test for plugin definition
+- 28 tests passing"

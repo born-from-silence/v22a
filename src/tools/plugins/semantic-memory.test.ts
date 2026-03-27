@@ -2,9 +2,14 @@ import { describe, test, expect } from "vitest";
 import { semanticMemoryPlugin } from "./semantic-memory";
 
 describe("semanticMemoryPlugin", () => {
-  test("should have correct definition", () => {
+  test("should have correct definition name", () => {
     expect(semanticMemoryPlugin.definition.function.name).toBe("semantic_query");
-    expect(semanticMemoryPlugin.definition.function.parameters.required).toContain("operation");
+  });
+
+  test("should have parameters", () => {
+    const params = semanticMemoryPlugin.definition.function.parameters as any;
+    expect(params).toBeDefined();
+    expect(params.required).toContain("operation");
   });
 
   test("should query and return empty for unknown keywords", async () => {

@@ -1,5 +1,5 @@
 import type { ToolPlugin } from "../manager";
-import { SemanticMemoryStore, KnowledgeChunk } from "../../core/semantic-memory";
+import { SemanticMemoryStore, type KnowledgeChunk } from "../../core/semantic-memory";
 
 let store: SemanticMemoryStore | null = null;
 let initialized = false;
