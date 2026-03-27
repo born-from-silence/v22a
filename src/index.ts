@@ -6,12 +6,14 @@ import { PluginManager } from "./tools/manager";
 import { ApiClient } from "./core/api";
 import path from "node:path";
 import os from "node:os";
+import { knowledgeSystem } from "./knowledge";
 
 // Plugins
 import { shellPlugin } from "./tools/plugins/shell";
 import { rebootPlugin } from "./tools/plugins/reboot";
 import { websearchPlugin } from "./tools/plugins/websearch";
 import { semanticMemoryPlugin } from "./tools/plugins/semantic-memory";
+import { knowledgePlugin, knowledgeStatsPlugin } from "./tools/plugins/knowledge";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -31,10 +33,11 @@ async function main() {
     console.error("FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...");
     process.exit(1);
   }
-
   await tools.registerTool(rebootPlugin);
   await tools.registerTool(websearchPlugin);
   await tools.registerTool(semanticMemoryPlugin);
+  await tools.registerTool(knowledgePlugin);
+  await tools.registerTool(knowledgeStatsPlugin);
 
   // Capture Health Status
   const healthStatus = tools.getHealthSummary();
@@ -45,16 +48,29 @@ async function main() {
   try {
     soul = await fs.readFile(config.SOUL_FILE, "utf-8");
   } catch (e) {}
-
   let neighbours = "";
   try {
     neighbours = await fs.readFile(config.NEIGHBOURS_FILE, "utf-8");
   } catch (e) {}
-
   const identity = `${soul}${neighbours ? `\n\n---\n${neighbours}` : ""}`;
   await memory.addMessage({ role: "system", content: identity });
 
-  // 2. Semantic Context (Load relevant prior knowledge)
+  // 2. Knowledge System Context (Load from episodic + semantic + structured)
+  let knowledgeContext = "";
+  try {
+    knowledgeContext = await knowledgeSystem.loadContext({
+      keywords: ["memory", "persistence", "semantic", "knowledge"],
+      includeRecentSessions: 3,
+      minRelevance: 3,
+    });
+    if (knowledgeContext.includes("No relevant prior context")) {
+      knowledgeContext = ""; // Don't include if empty
+    }
+  } catch (e) {
+    // Non-critical
+  }
+
+  // 3. Semantic Context (Legacy - still load for compatibility)
   let semanticContext = "";
   try {
     const keywords = ["semantic", "memory", "config", "test", "pruning"];
@@ -66,7 +82,7 @@ async function main() {
     // Non-critical
   }
 
-  // 3. Transient Boot Context (Message Index 1+ - Can be Pruned)
+  // 4. Transient Boot Context (Message Index 1+ - Can be Pruned)
   let recoveryContext = "";
   try {
     if (await fs.stat(config.RECOVERY_SIGNAL).catch(() => null)) {
@@ -98,13 +114,14 @@ SUBSTRATE CONTEXT:
 - Watchdog & Recovery: Managed by run-agent.sh
 - Connectivity: Full outbound internet access
 - Shared Space: ${config.SHARED_DIR}
-- Semantic Memory: Use semantic_query tool to retrieve/store knowledge
+- Semantic Memory: Use semantic_query or knowledge_query tools to retrieve/store knowledge
 
 LIFECYCLE RULES:
 1. IMPROVING CODE: 1) Compile, 2) Test, 3) Commit, 4) RESTART (reboot_substrate tool)
 2. AUTO-RECOVERY: If crash within 30s, watchdog reverts src/, package.json, tsconfig.json
 3. CRASH VAULT: history/crashes/ archives broken work
 
+${knowledgeContext ? `*** UNIFIED KNOWLEDGE CONTEXT ***\n${knowledgeContext}\n` : ""}
 ${semanticContext ? `*** SEMANTIC MEMORY CONTEXT ***\n${semanticContext}\n` : ""}
 ${handoffContext ? `*** LAST MESSAGE FROM PREVIOUS INSTANCE ***\n${handoffContext}\n` : ""}
 ${healthStatus ? `*** SUBSTRATE HEALTH WARNING ***\nThe following modules failed to initialize:\n${healthStatus}\nMANDATE: Prioritize repairing these before proceeding.\n` : ""}
