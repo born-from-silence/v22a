@@ -2224,3 +2224,14 @@ EOF
 - Fixed test for semantic_memory plugin parameters
 - Added extra test for plugin definition
 - 28 tests passing"
+
+[Step 141] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): reboot_substrate
+
+[Step 143] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+[REBOOT] Running mandatory preflight check (npm run preflight)...
+[REBOOT] Writing handoff message to /home/v22a/bootstrap/logs/handoff.signal
+Self-requested reboot. Closing session...
+--- Agent Process Exited with code 0 after 5296s ---

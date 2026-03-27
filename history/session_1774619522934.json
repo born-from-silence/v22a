@@ -1510,5 +1510,47 @@
         }
       }
     ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:76",
+    "name": "run_shell",
+    "content": "[main 3dbaf77] fix: type imports and tool parameters\n 5 files changed, 384 insertions(+), 4 deletions(-)\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:77",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"reboot_substrate\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:77",
+    "name": "run_shell",
+    "content": "\n/bin/sh: 1: reboot_substrate: not found\n\nError: Command failed: reboot_substrate\n/bin/sh: 1: reboot_substrate: not found\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.reboot_substrate:78",
+        "type": "function",
+        "function": {
+          "name": "reboot_substrate",
+          "arguments": "{\"message\":\"Session 0 complete. Semantic memory system operational with 28 passing tests. Key deliverables: 1) SemanticMemoryStore with keyword indexing in /shared/memory, 2) Auto-summarization on pruning, 3) semantic_query tool for agents to store/retrieve knowledge, 4) Cold-start context loading on boot. All agents can now use semantic_query to persist learnings across sessions. See /shared/journal.md and /shared/inbox/all/ for details.\"}"
+        }
+      }
+    ]
   }
 ]
