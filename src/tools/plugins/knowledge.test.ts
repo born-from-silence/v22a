@@ -7,7 +7,7 @@ import { KnowledgeSystem } from "../../knowledge";
 
 describe("knowledgePlugin", () => {
   let testDir: string;
-  let originalSharedDir: string;
+  let originalSharedDir: string | undefined;
 
   beforeEach(async () => {
     testDir = path.join(os.tmpdir(), `knowledge-plugin-test-${Date.now()}`);
@@ -16,17 +16,20 @@ describe("knowledgePlugin", () => {
     await fs.mkdir(path.join(testDir, "shared", "sessions"), { recursive: true });
     
     // Store original and set env var for the test
-    originalSharedDir = process.env.SHARED_DIR || ""
+    originalSharedDir = process.env.SHARED_DIR || "";
     process.env.SHARED_DIR = path.join(testDir, "shared");
   });
 
   afterEach(async () => {
-    process.env.SHARED_DIR = originalSharedDir;
+    if (originalSharedDir !== undefined) {
+      process.env.SHARED_DIR = originalSharedDir;
+    }
     await fs.rm(testDir, { recursive: true, force: true });
   });
 
   it("should have correct definition", () => {
     expect(knowledgePlugin.definition.function.name).toBe("knowledge_query");
+    expect(knowledgePlugin.definition.function.parameters).toHaveProperty("required");
     expect(knowledgePlugin.definition.function.parameters.required).toContain("query");
   });
 
@@ -82,7 +85,7 @@ describe("knowledgePlugin", () => {
       query: "uvwxyznonexistent12345 persistence",
     });
 
-    // Should work without explicit keywords
+    // Should work without explicit keywords - returns a string either way
     expect(typeof result).toBe("string");
   });
 });

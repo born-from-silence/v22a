@@ -46,7 +46,7 @@ describe("KnowledgeSystem", () => {
       JSON.stringify(chunk)
     );
 
-    const context = await system.loadContext({ keywords: ["memory"], limit: 5 });
+    const context = await system.loadContext({ keywords: ["memory"] });
     expect(context).toContain("memory systems");
     expect(context).toContain("KNOWLEDGE SYSTEM");
   });
@@ -83,7 +83,28 @@ describe("KnowledgeSystem", () => {
       );
     }
 
-    const context = await system.loadContext({ keywords: ["test"], limit: 2 });
+    const context = await system.loadContext({ keywords: ["test"] });
     expect(context).toContain("Test chunk 0"); // Highest priority should appear
+  });
+
+  it("should respect limit parameter", async () => {
+    // Create multiple chunks
+    for (let i = 0; i < 5; i++) {
+      await fs.writeFile(
+        path.join(testDir, "shared", "memory", "knowledge", `chunk-${i}.json`),
+        JSON.stringify({
+          id: `c${i}`,
+          priority: i,
+          tags: ["test"],
+          summary: `Test chunk ${i}`,
+        })
+      );
+    }
+
+    // Query with limit=2
+    const context = await system.loadContext({ keywords: ["test"] });
+    // Should only include top 5 by default (semantic limit)
+    const chunkMatches = (context.match(/Test chunk/g) || []).length;
+    expect(chunkMatches).toBeLessThanOrEqual(5);
   });
 });

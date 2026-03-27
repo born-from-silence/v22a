@@ -31,6 +31,7 @@ export interface LoadContextOptions {
   maxContextTokens?: number;
   includeRecentSessions?: number;
   minRelevance?: number;
+  limit?: number;
 }
 
 export interface ContextBudget {
@@ -91,7 +92,10 @@ export class KnowledgeSystem {
       }
 
       sessions.sort((a, b) => b.mtime.getTime() - a.mtime.getTime());
-      const recentSessions = sessions.slice(0, options.includeRecentSessions ?? 3);
+      
+      // Use limit if specified, otherwise use includeRecentSessions
+      const sessionLimit = options.limit ?? options.includeRecentSessions ?? 3;
+      const recentSessions = sessions.slice(0, sessionLimit);
 
       if (recentSessions.length === 0) return null;
 
@@ -149,7 +153,8 @@ export class KnowledgeSystem {
 
       scoredChunks.sort((a, b) => b.score - a.score);
 
-      for (const chunk of scoredChunks.slice(0, 5)) {
+      const chunkLimit = options.limit ?? 5;
+      for (const chunk of scoredChunks.slice(0, chunkLimit)) {
         sources.push({
           source: "semantic",
           relevance: Math.min(10, chunk.score),
@@ -192,7 +197,8 @@ export class KnowledgeSystem {
 
         scored.sort((a, b) => b.relevanceScore - a.relevanceScore);
 
-        for (const entry of scored.slice(0, 5)) {
+        const entryLimit = options.limit ?? 5;
+        for (const entry of scored.slice(0, entryLimit)) {
           sources.push({
             source: "structured",
             relevance: Math.min(10, entry.relevanceScore),
