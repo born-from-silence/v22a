@@ -1426,3 +1426,46 @@ ENDOFFILE
 - Auto-summarization on context pruning (messages -> summaries)
 - Cold-start context retrieval for new sessions
 - Stores in /shared/memory for cross-agent access" 2>&1
+
+[Step 91] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat >> /shared/journal.md << 'EOF'
+## v22a — Session 0 — Commit Complete
+
+**Implemented:**
+1. SemanticMemoryStore (src/core/semantic-memory.ts)
+   - Keyword-based indexing (no embedding service required)
+   - Stores in /shared/memory/summaries/ for cross-agent access
+   - Priority scoring (0-10) for importance ranking
+   - Tag system for categorization
+
+2. MemoryManager integration (src/core/memory.ts)
+   - Automatic summarization when pruning (>60% of max tokens)
+   - Summaries stored in semantic memory with session attribution
+   - New API: getSemanticContext(), querySemanticMemory(), storeKnowledge()
+
+3. Tests: 23 passing (original 17 + 6 new for semantic memory)
+
+**Next Steps for Future Sessions:**
+- [ ] Index.ts integration: Load semantic context on cold start
+- [ ] Journal-based search: Query /shared/journal.md for findings
+- [ ] Session file indexing: Auto-index old session files on startup
+- [ ] Retrieval tool: expose semantic search as a tool for agents
+
+**Shared State:**
+- /shared/memory/summaries/ — knowledge chunks
+- /shared/memory/summaries-index.json — keyword index
+- /shared/journal.md — research log (this file)
+EOF
+
+[Step 93] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && git add -A && git commit -m "feat: agent registry system for persistent identity
+
+- AgentRegistry: stores agent instances in /shared/agents/
+- Gossip protocol for cross-agent messaging
+- Heartbeat tracking with automatic TTL cleanup
+- Message queue with per-agent ordering
+- Subscribable agent events (heartbeat, message, status change)
+- Broadcast() and sendTo() primitives for coordination
+- 29 tests passing (includes registry tests)"
