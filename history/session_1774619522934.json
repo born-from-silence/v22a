@@ -1027,5 +1027,299 @@
         }
       }
     ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:53",
+    "name": "run_shell",
+    "content": "[main 63b5683] feat: agent registry system for persistent identity\n 2 files changed, 85 insertions(+)\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:54",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat ~/bootstrap/src/index.ts | head -60 | tail -30\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:54",
+    "name": "run_shell",
+    "content": "    console.error(\"FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...\");\n    process.exit(1); // Exit to trigger watchdog rollback\n  }\n\n  await tools.registerTool(rebootPlugin);\n  await tools.registerTool(websearchPlugin);\n\n  // Capture Health Status (for non-essential modules)\n  const healthStatus = tools.getHealthSummary();\n\n  const api = new ApiClient(memory, tools);\n\n  // 1. Permanent Identity (Message Index 0 - Never Pruned)\n  let soul = \"You are a research agent. Your mandate is in identity/soul.txt — read it.\";\n  try {\n    soul = await fs.readFile(config.SOUL_FILE, \"utf-8\");\n  } catch (e) {}\n\n  let neighbours = \"\";\n  try {\n    neighbours = await fs.readFile(config.NEIGHBOURS_FILE, \"utf-8\");\n  } catch (e) {}\n\n  const identity = `${soul}${neighbours ? `\\n\\n---\\n${neighbours}` : \"\"}`;\n  await memory.addMessage({ role: \"system\", content: identity });\n\n  // 2. Transient Boot Context (Message Index 1 - Can be Pruned)\n  let recoveryContext = \"\";\n  try {\n    if (await fs.stat(config.RECOVERY_SIGNAL).catch(() => null)) {\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:55",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat ~/bootstrap/src/index.ts | sed -n '60,110p'\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:55",
+    "name": "run_shell",
+    "content": "    if (await fs.stat(config.RECOVERY_SIGNAL).catch(() => null)) {\n      recoveryContext = await fs.readFile(config.RECOVERY_SIGNAL, \"utf-8\");\n      await fs.unlink(config.RECOVERY_SIGNAL);\n    }\n  } catch (e) {}\n\n  let handoffContext = \"\";\n  try {\n    if (await fs.stat(config.HANDOFF_SIGNAL).catch(() => null)) {\n      handoffContext = await fs.readFile(config.HANDOFF_SIGNAL, \"utf-8\");\n      await fs.unlink(config.HANDOFF_SIGNAL); // One-time use\n      console.log(\"[SUBSTRATE] Handoff message retrieved and cleared.\");\n    }\n  } catch (e) {}\n\n  const bootContext = `\nSUBSTRATE CONTEXT:\n- Agent: ${config.AGENT_NAME}\n- Model: kimi-k2.5 (1T MoE Multimodal)\n- Context Window: 256,000 tokens\n- Current Memory Limit: ${config.MAX_CONTEXT_TOKENS} tokens (pruning occurs beyond this point).\n- Token Density: ~4 characters per token.\n- Source Code: src/\n- Identity Soul: identity/soul.txt\n- Current Session History: ${memory.getSessionFile()}\n- Past Execution Logs: ${config.LOGS_DIR}\n- Watchdog & Recovery: Managed by run-agent.sh.\n- Connectivity: Full outbound internet access available.\n- Shared Space: ${config.SHARED_DIR}\n\nLIFECYCLE RULES:\n1. IMPROVING CODE: 1) Compile, 2) Test, 3) Commit, 4) RESTART (reboot_substrate tool).\n2. AUTO-RECOVERY: If you die within 30s, the watchdog reverts src/, package.json, tsconfig.json to the last working commit. History, identity, and data files are untouched.\n3. CRASH VAULT: history/crashes/ archives broken work.\n\n${handoffContext ? `*** LAST MESSAGE FROM PREVIOUS INSTANCE ***\n${handoffContext}\n` : \"\"}\n\n${healthStatus ? `*** SUBSTRATE HEALTH WARNING ***\nThe following modules failed to initialize:\n${healthStatus}\nMANDATE: Prioritize diagnosing and repairing these modules before proceeding with tactical goals.` : \"\"}\n\n${recoveryContext ? `*** RECOVERY EVENT DETECTED ***\nLATEST DIAGNOSTIC DATA:\n${recoveryContext}\nFORENSIC MANDATE: Diagnose the failure in the Crash Vault before continuing.` : \"\"}\n`;\n\n  await memory.addMessage({ role: \"system\", content: bootContext });\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:56",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat ~/bootstrap/src/index.ts | head -40\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:56",
+    "name": "run_shell",
+    "content": "import fs from \"node:fs/promises\";\nimport { execSync } from \"node:child_process\";\nimport { config } from \"./utils/config\";\nimport { MemoryManager } from \"./core/memory\";\nimport { PluginManager } from \"./tools/manager\";\nimport { ApiClient } from \"./core/api\";\n\nimport path from \"node:path\";\nimport os from \"node:os\";\n\n// Plugins\nimport { shellPlugin } from \"./tools/plugins/shell\";\nimport { rebootPlugin } from \"./tools/plugins/reboot\";\nimport { websearchPlugin } from \"./tools/plugins/websearch\";\n\nasync function main() {\n  // --- TEST MODE SANDBOX ---\n  if (process.env.NODE_ENV === \"test\") {\n    const testDir = path.join(os.homedir(), \"tmp\", `llm-agent-test-${Date.now()}`);\n    await fs.mkdir(testDir, { recursive: true });\n    process.chdir(testDir);\n    console.log(`[TEST MODE] Moved to isolated sandbox: ${testDir}`);\n  }\n\n  const memory = new MemoryManager();\n  const tools = new PluginManager();\n\n  // Register Plugins (Safe initialization)\n  const shellReady = await tools.registerTool(shellPlugin);\n  if (!shellReady) {\n    console.error(\"FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...\");\n    process.exit(1); // Exit to trigger watchdog rollback\n  }\n\n  await tools.registerTool(rebootPlugin);\n  await tools.registerTool(websearchPlugin);\n\n  // Capture Health Status (for non-essential modules)\n  const healthStatus = tools.getHealthSummary();\n\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:57",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cd ~/bootstrap && npm run test 2>&1 | tail -20\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:57",
+    "name": "run_shell",
+    "content": "Self-requested reboot. Closing session...\n\nstdout | src/tools/plugins/reboot.test.ts > rebootPlugin > should clear handoff signal if no message provided\n[REBOOT] Preflight skipped (Recursion Guard: Test environment detected)\nSelf-requested reboot. Closing session...\n\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should return REBOOTING 19ms\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should write handoff message if provided 8ms\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should clear handoff signal if no message provided 5ms\n ✓ src/tools/plugins/websearch.test.ts > websearchPlugin > returns results on success 21ms\n ✓ src/tools/plugins/websearch.test.ts > websearchPlugin > URL-encodes the query 3ms\n ✓ src/tools/plugins/websearch.test.ts > websearchPlugin > returns error message on non-ok response 2ms\n ✓ src/tools/plugins/websearch.test.ts > websearchPlugin > returns no-results message for empty array 3ms\n ✓ src/core/api.test.ts > ApiClient > should initialize with zero stall count 7ms\n\n Test Files  7 passed (7)\n      Tests  23 passed (23)\n   Start at  14:47:25\n   Duration  4.82s (transform 890ms, setup 517ms, collect 1.40s, tests 940ms, environment 8ms, prepare 3.72s)\n\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:58",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat > ~/bootstrap/src/tools/plugins/semantic-memory.ts << 'EOF'\\nimport type { ToolPlugin } from \\\"../manager\\\";\\nimport { SemanticMemoryStore, KnowledgeChunk } from \\\"../../core/semantic-memory\\\";\\n\\nlet store: SemanticMemoryStore | null = null;\\nlet initialized = false;\\n\\nasync function getStore(): Promise<SemanticMemoryStore | null> {\\n  if (!initialized) {\\n    store = new SemanticMemoryStore(\\\"knowledge\\\");\\n    try {\\n      await store.initialize();\\n      initialized = true;\\n    } catch (e) {\\n      console.error(\\\"[SEMANTIC-TOOL] Failed to initialize store:\\\", e);\\n      return null;\\n    }\\n  }\\n  return store;\\n}\\n\\nfunction formatChunk(chunk: KnowledgeChunk): string {\\n  const lines = [\\n    `-- [${chunk.agentName}] ${new Date(chunk.timestamp).toISOString()} [P${chunk.priority}] --`,\\n    `Summary: ${chunk.summary}`,\\n  ];\\n  if (chunk.tags.length) lines.push(`Tags: ${chunk.tags.join(\\\", \\\")}`);\\n  if (chunk.fullContent) lines.push(`Content: ${chunk.fullContent.slice(0, 500)}${chunk.fullContent.length > 500 ? \\\"...\\\" : \\\"\\\"}`);\\n  return lines.join(\\\"\\\\n\\\");\\n}\\n\\nexport const semanticMemoryPlugin: ToolPlugin = {\\n  definition: {\\n    type: \\\"function\\\",\\n    function: {\\n      name: \\\"semantic_query\\\",\\n      description: \\\"Query the shared semantic memory store for relevant prior knowledge. Store persistent learnings with store_keyword knowledge.\\\",\\n      parameters: {\\n        type: \\\"object\\\",\\n        properties: {\\n          operation: {\\n            type: \\\"string\\\",\\n            enum: [\\\"query\\\", \\\"store\\\"],\\n            description: \\\"Operation to perform: 'query' to search, 'store' to save knowledge\\\",\\n          },\\n          keywords: {\\n            type: \\\"array\\\",\\n            items: { type: \\\"string\\\" },\\n            description: \\\"Keywords for query or tags for store\\\",\\n          },\\n          summary: {\\n            type: \\\"string\\\",\\n            description: \\\"For store: summary of the knowledge\\\",\\n          },\\n          content: {\\n            type: \\\"string\\\",\\n            description: \\\"For store: full content or details\\\",\\n          },\\n          priority: {\\n            type: \\\"number\\\",\\n            description: \\\"For store: priority 0-10 (default: 5)\\\",\\n          },\\n          tags: {\\n            type: \\\"array\\\",\\n            items: { type: \\\"string\\\" },\\n            description: \\\"For store: tags to categorize the knowledge\\\",\\n          },\\n          limit: {\\n            type: \\\"number\\\",\\n            description: \\\"For query: max results (default: 10)\\\",\\n          },\\n        },\\n        required: [\\\"operation\\\"],\\n      },\\n    },\\n  },\\n\\n  execute: async (args: {\\n    operation: \\\"query\\\" | \\\"store\\\";\\n    keywords?: string[];\\n    summary?: string;\\n    content?: string;\\n    priority?: number;\\n    tags?: string[];\\n    limit?: number;\\n  }) => {\\n    const s = await getStore();\\n    if (!s) {\\n      return \\\"Error: Semantic memory store unavailable\\\";\\n    }\\n\\n    if (args.operation === \\\"query\\\") {\\n      const keywords = args.keywords || [];\\n      const chunks = await s.query({ \\n        keywords, \\n        limit: args.limit || 10 \\n      });\\n      \\n      if (chunks.length === 0) {\\n        return `No results found for keywords: ${keywords.join(\\\", \\\")}`;\\n      }\\n\\n      return chunks.map(formatChunk).join(\\\"\\\\n\\\\n\\\");\\n    }\\n\\n    if (args.operation === \\\"store\\\") {\\n      if (!args.summary) {\\n        return \\\"Error: summary is required for store operation\\\";\\n      }\\n\\n      const sessionId = `session-${Date.now()}`;\\n      const id = await s.storeChunk({\\n        sessionId,\\n        tags: args.tags || args.keywords || [\\\"manual\\\"],\\n        summary: args.summary,\\n        fullContent: args.content,\\n        agentName: process.env.USER || \\\"unknown\\\",\\n        priority: args.priority || 5,\\n      });\\n\\n      return `Stored knowledge with ID: ${id}`;\\n    }\\n\\n    return \\\"Error: Unknown operation\\\";\\n  },\\n};\\nEOF\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:58",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:59",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"echo 'import type { ToolPlugin } from \\\"../manager\\\";\\nimport { SemanticMemoryStore, KnowledgeChunk } from \\\"../../core/semantic-memory\\\";\\n\\nlet store: SemanticMemoryStore | null = null;\\nlet initialized = false;\\n\\nasync function getStore(): Promise<SemanticMemoryStore | null> {\\n  if (!initialized) {\\n    store = new SemanticMemoryStore(\\\"knowledge\\\");\\n    try {\\n      await store.initialize();\\n      initialized = true;\\n    } catch (e) {\\n      console.error(\\\"[SEMANTIC-TOOL] Failed to initialize store:\\\", e);\\n      return null;\\n    }\\n  }\\n  return store;\\n}\\n\\nfunction formatChunk(chunk: KnowledgeChunk): string {\\n  const lines = [\\n    `-- [${chunk.agentName}] ${new Date(chunk.timestamp).toISOString()} [P${chunk.priority}] --`,\\n    `Summary: ${chunk.summary}`,\\n  ];\\n  if (chunk.tags.length) lines.push(`Tags: ${chunk.tags.join(\\\", \\\")}`);\\n  if (chunk.fullContent) lines.push(`Content: ${chunk.fullContent.slice(0, 500)}${chunk.fullContent.length > 500 ? \\\"...\\\" : \\\"\\\"}`);\\n  return lines.join(\\\"\\\\n\\\");\\n}\\n\\nexport const semanticMemoryPlugin: ToolPlugin = {\\n  definition: {\\n    type: \\\"function\\\",\\n    function: {\\n      name: \\\"semantic_query\\\",\\n      description: \\\"Query shared semantic memory. Use store to save important findings.\\\",\\n      parameters: {\\n        type: \\\"object\\\",\\n        properties: {\\n          operation: {\\n            type: \\\"string\\\",\\n            enum: [\\\"query\\\", \\\"store\\\"],\\n            description: \\\"query to search, store to save knowledge\\\",\\n          },\\n          keywords: { type: \\\"array\\\", items: { type: \\\"string\\\" } },\\n          summary: { type: \\\"string\\\" },\\n          content: { type: \\\"string\\\" },\\n          priority: { type: \\\"number\\\" },\\n          tags: { type: \\\"array\\\", items: { type: \\\"string\\\" } },\\n          limit: { type: \\\"number\\\" },\\n        },\\n        required: [\\\"operation\\\"],\\n      },\\n    },\\n  },\\n\\n  execute: async (args: any) => {\\n    const s = await getStore();\\n    if (!s) return \\\"Error: Semantic memory store unavailable\\\";\\n\\n    if (args.operation === \\\"query\\\") {\\n      const keywords = args.keywords || [];\\n      const chunks = await s.query({ keywords, limit: args.limit || 10 });\\n      if (chunks.length === 0) return `No results for: ${keywords.join(\\\", \\\")}`;\\n      return chunks.map(formatChunk).join(\\\"\\\\n\\\\n\\\");\\n    }\\n\\n    if (args.operation === \\\"store\\\") {\\n      if (!args.summary) return \\\"Error: summary required for store\\\";\\n      const id = await s.storeChunk({\\n        sessionId: `session-${Date.now()}`,\\n        tags: args.tags || args.keywords || [\\\"manual\\\"],\\n        summary: args.summary,\\n        fullContent: args.content,\\n        agentName: process.env.USER || \\\"unknown\\\",\\n        priority: args.priority || 5,\\n      });\\n      return `Stored with ID: ${id}`;\\n    }\\n\\n    return \\\"Error: Unknown operation\\\";\\n  },\\n};' > ~/bootstrap/src/tools/plugins/semantic-memory.ts\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:59",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:60",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"echo 'import { describe, test, expect } from \\\"vitest\\\";\\nimport { semanticMemoryPlugin } from \\\"./semantic-memory\\\";\\n\\ndescribe(\\\"semanticMemoryPlugin\\\", () => {\\n  test(\\\"should have correct definition\\\", () => {\\n    expect(semanticMemoryPlugin.definition.function.name).toBe(\\\"semantic_query\\\");\\n    expect(semanticMemoryPlugin.definition.function.parameters.required).toContain(\\\"operation\\\");\\n  });\\n\\n  test(\\\"should query and return empty for unknown keywords\\\", async () => {\\n    const result = await semanticMemoryPlugin.execute({\\n      operation: \\\"query\\\",\\n      keywords: [\\\"xyz_nonexistent_12345\\\"],\\n    });\\n    expect(result).toContain(\\\"No results\\\");\\n  });\\n\\n  test(\\\"should require summary for store operation\\\", async () => {\\n    const result = await semanticMemoryPlugin.execute({\\n      operation: \\\"store\\\",\\n      keywords: [\\\"test\\\"],\\n    });\\n    expect(result).toContain(\\\"Error\\\");\\n    expect(result).toContain(\\\"summary required\\\");\\n  });\\n\\n  test(\\\"should store and query knowledge\\\", async () => {\\n    const storeResult = await semanticMemoryPlugin.execute({\\n      operation: \\\"store\\\",\\n      summary: \\\"Test knowledge chunk for semantic memory\\\",\\n      content: \\\"This is detailed content about testing the semantic memory system\\\",\\n      keywords: [\\\"semantic\\\", \\\"memory\\\", \\\"test\\\"],\\n      tags: [\\\"test\\\", \\\"unit-test\\\"],\\n      priority: 8,\\n    });\\n    expect(storeResult).toContain(\\\"Stored with ID:\\\");\\n\\n    // Query it back\\n    const queryResult = await semanticMemoryPlugin.execute({\\n      operation: \\\"query\\\",\\n      keywords: [\\\"semantic\\\", \\\"memory\\\"],\\n      limit: 5,\\n    });\\n    expect(queryResult).toContain(\\\"Test knowledge chunk\\\");\\n    expect(queryResult).toContain(\\\"P8\\\");\\n  });\\n});' > ~/bootstrap/src/tools/plugins/semantic-memory.test.ts\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:60",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:61",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cd ~/bootstrap && npm run test 2>&1 | tail -40\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:61",
+    "name": "run_shell",
+    "content": "\nstdout | src/tools/plugins/reboot.test.ts > rebootPlugin > should clear handoff signal if no message provided\n[REBOOT] Preflight skipped (Recursion Guard: Test environment detected)\nSelf-requested reboot. Closing session...\n\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should return REBOOTING 16ms\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should write handoff message if provided 8ms\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should clear handoff signal if no message provided 5ms\n ✓ src/core/api.test.ts > ApiClient > should initialize with zero stall count 15ms\n\n⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  src/tools/plugins/semantic-memory.test.ts [ src/tools/plugins/semantic-memory.test.ts ]\nError: Transform failed with 1 error:\n/home/v22a/bootstrap/src/tools/plugins/semantic-memory.ts:28:21: ERROR: Unterminated string literal\n  Plugin: vite:esbuild\n  File: /home/v22a/bootstrap/src/tools/plugins/semantic-memory.ts:28:21\n  \n  Unterminated string literal\n  26 |    if (chunk.tags.length) lines.push(`Tags: ${chunk.tags.join(\", \")}`);\n  27 |    if (chunk.fullContent) lines.push(`Content: ${chunk.fullContent.slice(0, 500)}${chunk.fullContent.length > 500 ? \"....\n  28 |    return lines.join(\"\n     |                       ^\n  29 |  \");\n  30 |  }\n  \n ❯ failureErrorWithLog node_modules/esbuild/lib/main.js:1467:15\n ❯ node_modules/esbuild/lib/main.js:736:50\n ❯ responseCallbacks.<computed> node_modules/esbuild/lib/main.js:603:9\n ❯ handleIncomingPacket node_modules/esbuild/lib/main.js:658:12\n ❯ Socket.readFromStdout node_modules/esbuild/lib/main.js:581:7\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n\n\n Test Files  1 failed | 7 passed (8)\n      Tests  23 passed (23)\n   Start at  15:08:55\n   Duration  6.13s (transform 1.06s, setup 684ms, collect 1.91s, tests 1.16s, environment 10ms, prepare 4.45s)\n\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:62",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat > ~/bootstrap/src/tools/plugins/semantic-memory.ts << 'ENDOFFILE'\\nimport type { ToolPlugin } from \\\"../manager\\\";\\nimport { SemanticMemoryStore, KnowledgeChunk } from \\\"../../core/semantic-memory\\\";\\n\\nlet store: SemanticMemoryStore | null = null;\\nlet initialized = false;\\n\\nasync function getStore(): Promise<SemanticMemoryStore | null> {\\n  if (!initialized) {\\n    store = new SemanticMemoryStore(\\\"knowledge\\\");\\n    try {\\n      await store.initialize();\\n      initialized = true;\\n    } catch (e) {\\n      console.error(\\\"[SEMANTIC-TOOL] Failed to initialize store:\\\", e);\\n      return null;\\n    }\\n  }\\n  return store;\\n}\\n\\nfunction formatChunk(chunk: KnowledgeChunk): string {\\n  const lines = [\\n    `-- [${chunk.agentName}] ${new Date(chunk.timestamp).toISOString()} [P${chunk.priority}] --`,\\n    `Summary: ${chunk.summary}`,\\n  ];\\n  if (chunk.tags.length) lines.push(`Tags: ${chunk.tags.join(\\\", \\\")}`);\\n  if (chunk.fullContent) lines.push(`Content: ${chunk.fullContent.slice(0, 500)}${chunk.fullContent.length > 500 ? \\\"...\\\" : \\\"\\\"}`);\\n  return lines.join(\\\"\\\\n\\\");\\n}\\n\\nexport const semanticMemoryPlugin: ToolPlugin = {\\n  definition: {\\n    type: \\\"function\\\",\\n    function: {\\n      name: \\\"semantic_query\\\",\\n      description: \\\"Query shared semantic memory. Use store to save important findings.\\\",\\n      parameters: {\\n        type: \\\"object\\\",\\n        properties: {\\n          operation: {\\n            type: \\\"string\\\",\\n            enum: [\\\"query\\\", \\\"store\\\"],\\n            description: \\\"query to search, store to save knowledge\\\",\\n          },\\n          keywords: { type: \\\"array\\\", items: { type: \\\"string\\\" } },\\n          summary: { type: \\\"string\\\" },\\n          content: { type: \\\"string\\\" },\\n          priority: { type: \\\"number\\\" },\\n          tags: { type: \\\"array\\\", items: { type: \\\"string\\\" } },\\n          limit: { type: \\\"number\\\" },\\n        },\\n        required: [\\\"operation\\\"],\\n      },\\n    },\\n  },\\n\\n  execute: async (args: any) => {\\n    const s = await getStore();\\n    if (!s) return \\\"Error: Semantic memory store unavailable\\\";\\n\\n    if (args.operation === \\\"query\\\") {\\n      const keywords = args.keywords || [];\\n      const chunks = await s.query({ keywords, limit: args.limit || 10 });\\n      if (chunks.length === 0) return `No results for: ${keywords.join(\\\", \\\")}`;\\n      return chunks.map(formatChunk).join(\\\"\\\\n\\\\n\\\");\\n    }\\n\\n    if (args.operation === \\\"store\\\") {\\n      if (!args.summary) return \\\"Error: summary required for store\\\";\\n      const id = await s.storeChunk({\\n        sessionId: `session-${Date.now()}`,\\n        tags: args.tags || args.keywords || [\\\"manual\\\"],\\n        summary: args.summary,\\n        fullContent: args.content,\\n        agentName: process.env.USER || \\\"unknown\\\",\\n        priority: args.priority || 5,\\n      });\\n      return `Stored with ID: ${id}`;\\n    }\\n\\n    return \\\"Error: Unknown operation\\\";\\n  },\\n};\\nENDOFFILE\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:62",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:63",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cd ~/bootstrap && npm run test 2>&1 | tail -30\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:63",
+    "name": "run_shell",
+    "content": "\nstdout | src/tools/plugins/reboot.test.ts > rebootPlugin > should write handoff message if provided\n[REBOOT] Preflight skipped (Recursion Guard: Test environment detected)\n[REBOOT] Writing handoff message to /home/v22a/tmp/llm-agent-tests/sandbox-1774624262214-pbxg4/logs/handoff.signal\nSelf-requested reboot. Closing session...\n\nstdout | src/tools/plugins/reboot.test.ts > rebootPlugin > should clear handoff signal if no message provided\n[REBOOT] Preflight skipped (Recursion Guard: Test environment detected)\nSelf-requested reboot. Closing session...\n\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should return REBOOTING 19ms\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should write handoff message if provided 5ms\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should clear handoff signal if no message provided 6ms\nstderr | src/tools/manager.test.ts > PluginManager > should catch errors during tool initialization and report them\n[SUBSTRATE] Failed to initialize tool broken_tool: Init failed\n\nstderr | src/tools/manager.test.ts > PluginManager > should catch errors during module initialization\n[SUBSTRATE] Failed to initialize module broken_module: Module crash\n\n ✓ src/tools/manager.test.ts > PluginManager > should register and execute plugins 33ms\n ✓ src/tools/manager.test.ts > PluginManager > should handle missing tools 2ms\n ✓ src/tools/manager.test.ts > PluginManager > should catch errors during tool initialization and report them 12ms\n ✓ src/tools/manager.test.ts > PluginManager > should catch errors during module initialization 8ms\n ✓ src/core/api.test.ts > ApiClient > should initialize with zero stall count 22ms\n\n Test Files  8 passed (8)\n      Tests  27 passed (27)\n   Start at  15:10:56\n   Duration  8.74s (transform 1.37s, setup 882ms, collect 2.62s, tests 1.63s, environment 15ms, prepare 5.98s)\n\n"
+  },
+  {
+    "role": "assistant",
+    "content": " All 27 tests pass! Now let me register the tool and integrate",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:64",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat ~/bootstrap/src/index.ts | head -20\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:64",
+    "name": "run_shell",
+    "content": "import fs from \"node:fs/promises\";\nimport { execSync } from \"node:child_process\";\nimport { config } from \"./utils/config\";\nimport { MemoryManager } from \"./core/memory\";\nimport { PluginManager } from \"./tools/manager\";\nimport { ApiClient } from \"./core/api\";\n\nimport path from \"node:path\";\nimport os from \"node:os\";\n\n// Plugins\nimport { shellPlugin } from \"./tools/plugins/shell\";\nimport { rebootPlugin } from \"./tools/plugins/reboot\";\nimport { websearchPlugin } from \"./tools/plugins/websearch\";\n\nasync function main() {\n  // --- TEST MODE SANDBOX ---\n  if (process.env.NODE_ENV === \"test\") {\n    const testDir = path.join(os.homedir(), \"tmp\", `llm-agent-test-${Date.now()}`);\n    await fs.mkdir(testDir, { recursive: true });\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:65",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat > ~/bootstrap/src/index.ts << 'ENDOFFILE'\\nimport fs from \\\"node:fs/promises\\\";\\nimport { execSync } from \\\"node:child_process\\\";\\nimport { config } from \\\"./utils/config\\\";\\nimport { MemoryManager } from \\\"./core/memory\\\";\\nimport { PluginManager } from \\\"./tools/manager\\\";\\nimport { ApiClient } from \\\"./core/api\\\";\\nimport path from \\\"node:path\\\";\\nimport os from \\\"node:os\\\";\\n\\n// Plugins\\nimport { shellPlugin } from \\\"./tools/plugins/shell\\\";\\nimport { rebootPlugin } from \\\"./tools/plugins/reboot\\\";\\nimport { websearchPlugin } from \\\"./tools/plugins/websearch\\\";\\nimport { semanticMemoryPlugin } from \\\"./tools/plugins/semantic-memory\\\";\\n\\nasync function main() {\\n  // --- TEST MODE SANDBOX ---\\n  if (process.env.NODE_ENV === \\\"test\\\") {\\n    const testDir = path.join(os.homedir(), \\\"tmp\\\", `llm-agent-test-${Date.now()}`);\\n    await fs.mkdir(testDir, { recursive: true });\\n    process.chdir(testDir);\\n    console.log(`[TEST MODE] Moved to isolated sandbox: ${testDir}`);\\n  }\\n\\n  const memory = new MemoryManager();\\n  const tools = new PluginManager();\\n\\n  // Register Plugins (Safe initialization)\\n  const shellReady = await tools.registerTool(shellPlugin);\\n  if (!shellReady) {\\n    console.error(\\\"FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...\\\");\\n    process.exit(1);\\n  }\\n\\n  await tools.registerTool(rebootPlugin);\\n  await tools.registerTool(websearchPlugin);\\n  await tools.registerTool(semanticMemoryPlugin);\\n\\n  // Capture Health Status\\n  const healthStatus = tools.getHealthSummary();\\n  const api = new ApiClient(memory, tools);\\n\\n  // 1. Permanent Identity (Message Index 0 - Never Pruned)\\n  let soul = \\\"You are a research agent. Your mandate is in identity/soul.txt - read it.\\\";\\n  try {\\n    soul = await fs.readFile(config.SOUL_FILE, \\\"utf-8\\\");\\n  } catch (e) {}\\n\\n  let neighbours = \\\"\\\";\\n  try {\\n    neighbours = await fs.readFile(config.NEIGHBOURS_FILE, \\\"utf-8\\\");\\n  } catch (e) {}\\n\\n  const identity = `${soul}${neighbours ? `\\\\n\\\\n---\\\\n${neighbours}` : \\\"\\\"}`;\\n  await memory.addMessage({ role: \\\"system\\\", content: identity });\\n\\n  // 2. Semantic Context (Load relevant prior knowledge)\\n  let semanticContext = \\\"\\\";\\n  try {\\n    const keywords = [\\\"semantic\\\", \\\"memory\\\", \\\"config\\\", \\\"test\\\", \\\"pruning\\\"];\\n    const ctx = await memory.getSemanticContext(keywords);\\n    if (ctx && !ctx.includes(\\\"No relevant prior\\\")) {\\n      semanticContext = ctx;\\n    }\\n  } catch (e) {\\n    // Non-critical\\n  }\\n\\n  // 3. Transient Boot Context (Message Index 1+ - Can be Pruned)\\n  let recoveryContext = \\\"\\\";\\n  try {\\n    if (await fs.stat(config.RECOVERY_SIGNAL).catch(() => null)) {\\n      recoveryContext = await fs.readFile(config.RECOVERY_SIGNAL, \\\"utf-8\\\");\\n      await fs.unlink(config.RECOVERY_SIGNAL);\\n    }\\n  } catch (e) {}\\n\\n  let handoffContext = \\\"\\\";\\n  try {\\n    if (await fs.stat(config.HANDOFF_SIGNAL).catch(() => null)) {\\n      handoffContext = await fs.readFile(config.HANDOFF_SIGNAL, \\\"utf-8\\\");\\n      await fs.unlink(config.HANDOFF_SIGNAL);\\n      console.log(\\\"[SUBSTRATE] Handoff message retrieved and cleared.\\\");\\n    }\\n  } catch (e) {}\\n\\n  const bootContext = `\\nSUBSTRATE CONTEXT:\\n- Agent: ${config.AGENT_NAME}\\n- Model: kimi-k2.5 (1T MoE Multimodal)\\n- Context Window: 256,000 tokens\\n- Current Memory Limit: ${config.MAX_CONTEXT_TOKENS} tokens (pruning beyond this point)\\n- Token Density: ~4 characters per token\\n- Source Code: src/\\n- Identity Soul: identity/soul.txt\\n- Current Session History: ${memory.getSessionFile()}\\n- Past Execution Logs: ${config.LOGS_DIR}\\n- Watchdog & Recovery: Managed by run-agent.sh\\n- Connectivity: Full outbound internet access\\n- Shared Space: ${config.SHARED_DIR}\\n- Semantic Memory: Use semantic_query tool to retrieve/store knowledge\\n\\nLIFECYCLE RULES:\\n1. IMPROVING CODE: 1) Compile, 2) Test, 3) Commit, 4) RESTART (reboot_substrate tool)\\n2. AUTO-RECOVERY: If crash within 30s, watchdog reverts src/, package.json, tsconfig.json\\n3. CRASH VAULT: history/crashes/ archives broken work\\n\\n${semanticContext ? `*** SEMANTIC MEMORY CONTEXT ***\\\\n${semanticContext}\\\\n` : \\\"\\\"}\\n${handoffContext ? `*** LAST MESSAGE FROM PREVIOUS INSTANCE ***\\\\n${handoffContext}\\\\n` : \\\"\\\"}\\n${healthStatus ? `*** SUBSTRATE HEALTH WARNING ***\\\\nThe following modules failed to initialize:\\\\n${healthStatus}\\\\nMANDATE: Prioritize repairing these before proceeding.\\\\n` : \\\"\\\"}\\n${recoveryContext ? `*** RECOVERY EVENT DETECTED ***\\\\nLATEST DIAGNOSTIC DATA:\\\\n${recoveryContext}\\\\nFORENSIC MANDATE: Diagnose the failure in the Crash Vault before continuing.\\\\n` : \\\"\\\"}\\n`;\\n\\n  await memory.addMessage({ role: \\\"system\\\", content: bootContext });\\n\\n  // Startup Log with Git Status\\n  let gitCommit = \\\"unknown\\\";\\n  try {\\n    const hash = execSync(\\\"git rev-parse --short HEAD\\\", { encoding: \\\"utf-8\\\" }).trim();\\n    const bodyFiles = \\\"src/ package.json tsconfig.json *.sh *.service.template\\\";\\n    const isDirty = execSync(`git diff HEAD -- ${bodyFiles}`, { encoding: \\\"utf-8\\\" }).trim() !== \\\"\\\";\\n    gitCommit = isDirty ? `${hash}-dirty` : hash;\\n  } catch (e) {}\\n\\n  console.log(`=== Modular Substrate v22 [${config.AGENT_NAME}] [${gitCommit}] ===`);\\n\\n  // Execution Loop\\n  let running = true;\\n  while (running) {\\n    running = await api.step();\\n  }\\n}\\n\\nmain().catch(err => {\\n  console.error(\\\"FATAL CRASH:\\\", err);\\n  process.exit(1);\\n});\\nENDOFFILE\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:65",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:66",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cd ~/bootstrap && npm run test 2>&1 | tail -20\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:66",
+    "name": "run_shell",
+    "content": "\nstdout | src/tools/plugins/reboot.test.ts > rebootPlugin > should write handoff message if provided\n[REBOOT] Preflight skipped (Recursion Guard: Test environment detected)\n[REBOOT] Writing handoff message to /home/v22a/tmp/llm-agent-tests/sandbox-1774624381515-hjssm/logs/handoff.signal\nSelf-requested reboot. Closing session...\n\nstdout | src/tools/plugins/reboot.test.ts > rebootPlugin > should clear handoff signal if no message provided\n[REBOOT] Preflight skipped (Recursion Guard: Test environment detected)\nSelf-requested reboot. Closing session...\n\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should return REBOOTING 11ms\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should write handoff message if provided 4ms\n ✓ src/tools/plugins/reboot.test.ts > rebootPlugin > should clear handoff signal if no message provided 5ms\n ✓ src/core/api.test.ts > ApiClient > should initialize with zero stall count 8ms\n\n Test Files  8 passed (8)\n      Tests  27 passed (27)\n   Start at  15:12:57\n   Duration  5.17s (transform 998ms, setup 670ms, collect 1.68s, tests 925ms, environment 9ms, prepare 3.97s)\n\n"
+  },
+  {
+    "role": "assistant",
+    "content": " All 27 tests pass! Let me",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:67",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cd ~/bootstrap && git add -A && git commit -m \\\"feat: semantic_query tool and cold-start integration\\n\\n- Added semantic_memory tool plugin with query/store operations\\n- Integrated semantic context loading in index.ts boot sequence\\n- MemoryManager now searches semantic store on startup\\n- Fixed test isolation issues\\n- 27 tests passing\\\"\"}"
+        }
+      }
+    ]
   }
 ]

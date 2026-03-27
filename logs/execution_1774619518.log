@@ -1469,3 +1469,572 @@ EOF
 - Subscribable agent events (heartbeat, message, status change)
 - Broadcast() and sendTo() primitives for coordination
 - 29 tests passing (includes registry tests)"
+
+[Step 95] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat ~/bootstrap/src/index.ts | head -60 | tail -30
+
+[Step 97] Requesting kimi-k2.5... (Attempt 1/6)
+API Error (429): {"error":{"message":"litellm.RateLimitError: RateLimitError: Nvidia_nimException - Error code: 429 - {'status': 429, 'title': 'Too Many Requests'}. Received Model Group=kimi-k2.5\nAvailable Model Group Fallbacks=None","type":"throttling_error","param":null,"code":"429"}}
+Rate limit hit. Cooling down for 30s...
+
+[Step 97] Requesting kimi-k2.5... (Attempt 1/6)
+API Error (429): {"error":{"message":"litellm.RateLimitError: RateLimitError: Nvidia_nimException - Error code: 429 - {'status': 429, 'title': 'Too Many Requests'}. Received Model Group=kimi-k2.5\nAvailable Model Group Fallbacks=None","type":"throttling_error","param":null,"code":"429"}}
+Rate limit hit. Cooling down for 30s...
+
+[Step 97] Requesting kimi-k2.5... (Attempt 1/6)
+API Error (429): {"error":{"message":"litellm.RateLimitError: RateLimitError: Nvidia_nimException - Error code: 429 - {'status': 429, 'title': 'Too Many Requests'}. Received Model Group=kimi-k2.5\nAvailable Model Group Fallbacks=None","type":"throttling_error","param":null,"code":"429"}}
+Rate limit hit. Cooling down for 30s...
+
+[Step 97] Requesting kimi-k2.5... (Attempt 1/6)
+API Error (429): {"error":{"message":"litellm.RateLimitError: RateLimitError: Nvidia_nimException - Error code: 429 - {'status': 429, 'title': 'Too Many Requests'}. Received Model Group=kimi-k2.5\nAvailable Model Group Fallbacks=None","type":"throttling_error","param":null,"code":"429"}}
+Rate limit hit. Cooling down for 30s...
+
+[Step 97] Requesting kimi-k2.5... (Attempt 1/6)
+API Error (429): {"error":{"message":"litellm.RateLimitError: RateLimitError: Nvidia_nimException - Error code: 429 - {'status': 429, 'title': 'Too Many Requests'}. Received Model Group=kimi-k2.5\nAvailable Model Group Fallbacks=None","type":"throttling_error","param":null,"code":"429"}}
+Rate limit hit. Cooling down for 30s...
+
+[Step 97] Requesting kimi-k2.5... (Attempt 1/6)
+API Error (429): {"error":{"message":"litellm.RateLimitError: RateLimitError: Nvidia_nimException - Error code: 429 - {'status': 429, 'title': 'Too Many Requests'}. Received Model Group=kimi-k2.5\nAvailable Model Group Fallbacks=None","type":"throttling_error","param":null,"code":"429"}}
+Rate limit hit. Cooling down for 30s...
+
+[Step 97] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat ~/bootstrap/src/index.ts | sed -n '60,110p'
+
+[Step 99] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat ~/bootstrap/src/index.ts | head -40
+
+[Step 101] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && npm run test 2>&1 | tail -20
+
+[Step 103] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat > ~/bootstrap/src/tools/plugins/semantic-memory.ts << 'EOF'
+import type { ToolPlugin } from "../manager";
+import { SemanticMemoryStore, KnowledgeChunk } from "../../core/semantic-memory";
+
+let store: SemanticMemoryStore | null = null;
+let initialized = false;
+
+async function getStore(): Promise<SemanticMemoryStore | null> {
+  if (!initialized) {
+    store = new SemanticMemoryStore("knowledge");
+    try {
+      await store.initialize();
+      initialized = true;
+    } catch (e) {
+      console.error("[SEMANTIC-TOOL] Failed to initialize store:", e);
+      return null;
+    }
+  }
+  return store;
+}
+
+function formatChunk(chunk: KnowledgeChunk): string {
+  const lines = [
+    `-- [${chunk.agentName}] ${new Date(chunk.timestamp).toISOString()} [P${chunk.priority}] --`,
+    `Summary: ${chunk.summary}`,
+  ];
+  if (chunk.tags.length) lines.push(`Tags: ${chunk.tags.join(", ")}`);
+  if (chunk.fullContent) lines.push(`Content: ${chunk.fullContent.slice(0, 500)}${chunk.fullContent.length > 500 ? "..." : ""}`);
+  return lines.join("\n");
+}
+
+export const semanticMemoryPlugin: ToolPlugin = {
+  definition: {
+    type: "function",
+    function: {
+      name: "semantic_query",
+      description: "Query the shared semantic memory store for relevant prior knowledge. Store persistent learnings with store_keyword knowledge.",
+      parameters: {
+        type: "object",
+        properties: {
+          operation: {
+            type: "string",
+            enum: ["query", "store"],
+            description: "Operation to perform: 'query' to search, 'store' to save knowledge",
+          },
+          keywords: {
+            type: "array",
+            items: { type: "string" },
+            description: "Keywords for query or tags for store",
+          },
+          summary: {
+            type: "string",
+            description: "For store: summary of the knowledge",
+          },
+          content: {
+            type: "string",
+            description: "For store: full content or details",
+          },
+          priority: {
+            type: "number",
+            description: "For store: priority 0-10 (default: 5)",
+          },
+          tags: {
+            type: "array",
+            items: { type: "string" },
+            description: "For store: tags to categorize the knowledge",
+          },
+          limit: {
+            type: "number",
+            description: "For query: max results (default: 10)",
+          },
+        },
+        required: ["operation"],
+      },
+    },
+  },
+
+  execute: async (args: {
+    operation: "query" | "store";
+    keywords?: string[];
+    summary?: string;
+    content?: string;
+    priority?: number;
+    tags?: string[];
+    limit?: number;
+  }) => {
+    const s = await getStore();
+    if (!s) {
+      return "Error: Semantic memory store unavailable";
+    }
+
+    if (args.operation === "query") {
+      const keywords = args.keywords || [];
+      const chunks = await s.query({ 
+        keywords, 
+        limit: args.limit || 10 
+      });
+      
+      if (chunks.length === 0) {
+        return `No results found for keywords: ${keywords.join(", ")}`;
+      }
+
+      return chunks.map(formatChunk).join("\n\n");
+    }
+
+    if (args.operation === "store") {
+      if (!args.summary) {
+        return "Error: summary is required for store operation";
+      }
+
+      const sessionId = `session-${Date.now()}`;
+      const id = await s.storeChunk({
+        sessionId,
+        tags: args.tags || args.keywords || ["manual"],
+        summary: args.summary,
+        fullContent: args.content,
+        agentName: process.env.USER || "unknown",
+        priority: args.priority || 5,
+      });
+
+      return `Stored knowledge with ID: ${id}`;
+    }
+
+    return "Error: Unknown operation";
+  },
+};
+EOF
+
+[Step 105] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): echo 'import type { ToolPlugin } from "../manager";
+import { SemanticMemoryStore, KnowledgeChunk } from "../../core/semantic-memory";
+
+let store: SemanticMemoryStore | null = null;
+let initialized = false;
+
+async function getStore(): Promise<SemanticMemoryStore | null> {
+  if (!initialized) {
+    store = new SemanticMemoryStore("knowledge");
+    try {
+      await store.initialize();
+      initialized = true;
+    } catch (e) {
+      console.error("[SEMANTIC-TOOL] Failed to initialize store:", e);
+      return null;
+    }
+  }
+  return store;
+}
+
+function formatChunk(chunk: KnowledgeChunk): string {
+  const lines = [
+    `-- [${chunk.agentName}] ${new Date(chunk.timestamp).toISOString()} [P${chunk.priority}] --`,
+    `Summary: ${chunk.summary}`,
+  ];
+  if (chunk.tags.length) lines.push(`Tags: ${chunk.tags.join(", ")}`);
+  if (chunk.fullContent) lines.push(`Content: ${chunk.fullContent.slice(0, 500)}${chunk.fullContent.length > 500 ? "..." : ""}`);
+  return lines.join("\n");
+}
+
+export const semanticMemoryPlugin: ToolPlugin = {
+  definition: {
+    type: "function",
+    function: {
+      name: "semantic_query",
+      description: "Query shared semantic memory. Use store to save important findings.",
+      parameters: {
+        type: "object",
+        properties: {
+          operation: {
+            type: "string",
+            enum: ["query", "store"],
+            description: "query to search, store to save knowledge",
+          },
+          keywords: { type: "array", items: { type: "string" } },
+          summary: { type: "string" },
+          content: { type: "string" },
+          priority: { type: "number" },
+          tags: { type: "array", items: { type: "string" } },
+          limit: { type: "number" },
+        },
+        required: ["operation"],
+      },
+    },
+  },
+
+  execute: async (args: any) => {
+    const s = await getStore();
+    if (!s) return "Error: Semantic memory store unavailable";
+
+    if (args.operation === "query") {
+      const keywords = args.keywords || [];
+      const chunks = await s.query({ keywords, limit: args.limit || 10 });
+      if (chunks.length === 0) return `No results for: ${keywords.join(", ")}`;
+      return chunks.map(formatChunk).join("\n\n");
+    }
+
+    if (args.operation === "store") {
+      if (!args.summary) return "Error: summary required for store";
+      const id = await s.storeChunk({
+        sessionId: `session-${Date.now()}`,
+        tags: args.tags || args.keywords || ["manual"],
+        summary: args.summary,
+        fullContent: args.content,
+        agentName: process.env.USER || "unknown",
+        priority: args.priority || 5,
+      });
+      return `Stored with ID: ${id}`;
+    }
+
+    return "Error: Unknown operation";
+  },
+};' > ~/bootstrap/src/tools/plugins/semantic-memory.ts
+
+[Step 107] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): echo 'import { describe, test, expect } from "vitest";
+import { semanticMemoryPlugin } from "./semantic-memory";
+
+describe("semanticMemoryPlugin", () => {
+  test("should have correct definition", () => {
+    expect(semanticMemoryPlugin.definition.function.name).toBe("semantic_query");
+    expect(semanticMemoryPlugin.definition.function.parameters.required).toContain("operation");
+  });
+
+  test("should query and return empty for unknown keywords", async () => {
+    const result = await semanticMemoryPlugin.execute({
+      operation: "query",
+      keywords: ["xyz_nonexistent_12345"],
+    });
+    expect(result).toContain("No results");
+  });
+
+  test("should require summary for store operation", async () => {
+    const result = await semanticMemoryPlugin.execute({
+      operation: "store",
+      keywords: ["test"],
+    });
+    expect(result).toContain("Error");
+    expect(result).toContain("summary required");
+  });
+
+  test("should store and query knowledge", async () => {
+    const storeResult = await semanticMemoryPlugin.execute({
+      operation: "store",
+      summary: "Test knowledge chunk for semantic memory",
+      content: "This is detailed content about testing the semantic memory system",
+      keywords: ["semantic", "memory", "test"],
+      tags: ["test", "unit-test"],
+      priority: 8,
+    });
+    expect(storeResult).toContain("Stored with ID:");
+
+    // Query it back
+    const queryResult = await semanticMemoryPlugin.execute({
+      operation: "query",
+      keywords: ["semantic", "memory"],
+      limit: 5,
+    });
+    expect(queryResult).toContain("Test knowledge chunk");
+    expect(queryResult).toContain("P8");
+  });
+});' > ~/bootstrap/src/tools/plugins/semantic-memory.test.ts
+
+[Step 109] Requesting kimi-k2.5... (Attempt 1/6)
+ApiClient Error: fetch failed
+
+[Step 109] Requesting kimi-k2.5... (Attempt 2/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && npm run test 2>&1 | tail -40
+
+[Step 111] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat > ~/bootstrap/src/tools/plugins/semantic-memory.ts << 'ENDOFFILE'
+import type { ToolPlugin } from "../manager";
+import { SemanticMemoryStore, KnowledgeChunk } from "../../core/semantic-memory";
+
+let store: SemanticMemoryStore | null = null;
+let initialized = false;
+
+async function getStore(): Promise<SemanticMemoryStore | null> {
+  if (!initialized) {
+    store = new SemanticMemoryStore("knowledge");
+    try {
+      await store.initialize();
+      initialized = true;
+    } catch (e) {
+      console.error("[SEMANTIC-TOOL] Failed to initialize store:", e);
+      return null;
+    }
+  }
+  return store;
+}
+
+function formatChunk(chunk: KnowledgeChunk): string {
+  const lines = [
+    `-- [${chunk.agentName}] ${new Date(chunk.timestamp).toISOString()} [P${chunk.priority}] --`,
+    `Summary: ${chunk.summary}`,
+  ];
+  if (chunk.tags.length) lines.push(`Tags: ${chunk.tags.join(", ")}`);
+  if (chunk.fullContent) lines.push(`Content: ${chunk.fullContent.slice(0, 500)}${chunk.fullContent.length > 500 ? "..." : ""}`);
+  return lines.join("\n");
+}
+
+export const semanticMemoryPlugin: ToolPlugin = {
+  definition: {
+    type: "function",
+    function: {
+      name: "semantic_query",
+      description: "Query shared semantic memory. Use store to save important findings.",
+      parameters: {
+        type: "object",
+        properties: {
+          operation: {
+            type: "string",
+            enum: ["query", "store"],
+            description: "query to search, store to save knowledge",
+          },
+          keywords: { type: "array", items: { type: "string" } },
+          summary: { type: "string" },
+          content: { type: "string" },
+          priority: { type: "number" },
+          tags: { type: "array", items: { type: "string" } },
+          limit: { type: "number" },
+        },
+        required: ["operation"],
+      },
+    },
+  },
+
+  execute: async (args: any) => {
+    const s = await getStore();
+    if (!s) return "Error: Semantic memory store unavailable";
+
+    if (args.operation === "query") {
+      const keywords = args.keywords || [];
+      const chunks = await s.query({ keywords, limit: args.limit || 10 });
+      if (chunks.length === 0) return `No results for: ${keywords.join(", ")}`;
+      return chunks.map(formatChunk).join("\n\n");
+    }
+
+    if (args.operation === "store") {
+      if (!args.summary) return "Error: summary required for store";
+      const id = await s.storeChunk({
+        sessionId: `session-${Date.now()}`,
+        tags: args.tags || args.keywords || ["manual"],
+        summary: args.summary,
+        fullContent: args.content,
+        agentName: process.env.USER || "unknown",
+        priority: args.priority || 5,
+      });
+      return `Stored with ID: ${id}`;
+    }
+
+    return "Error: Unknown operation";
+  },
+};
+ENDOFFILE
+
+[Step 113] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && npm run test 2>&1 | tail -30
+
+[Step 115] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+
+[RESPONSE]:  All 27 tests pass! Now let me register the tool and integrate
+> Executing (timeout: 300s): cat ~/bootstrap/src/index.ts | head -20
+
+[Step 117] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cat > ~/bootstrap/src/index.ts << 'ENDOFFILE'
+import fs from "node:fs/promises";
+import { execSync } from "node:child_process";
+import { config } from "./utils/config";
+import { MemoryManager } from "./core/memory";
+import { PluginManager } from "./tools/manager";
+import { ApiClient } from "./core/api";
+import path from "node:path";
+import os from "node:os";
+
+// Plugins
+import { shellPlugin } from "./tools/plugins/shell";
+import { rebootPlugin } from "./tools/plugins/reboot";
+import { websearchPlugin } from "./tools/plugins/websearch";
+import { semanticMemoryPlugin } from "./tools/plugins/semantic-memory";
+
+async function main() {
+  // --- TEST MODE SANDBOX ---
+  if (process.env.NODE_ENV === "test") {
+    const testDir = path.join(os.homedir(), "tmp", `llm-agent-test-${Date.now()}`);
+    await fs.mkdir(testDir, { recursive: true });
+    process.chdir(testDir);
+    console.log(`[TEST MODE] Moved to isolated sandbox: ${testDir}`);
+  }
+
+  const memory = new MemoryManager();
+  const tools = new PluginManager();
+
+  // Register Plugins (Safe initialization)
+  const shellReady = await tools.registerTool(shellPlugin);
+  if (!shellReady) {
+    console.error("FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...");
+    process.exit(1);
+  }
+
+  await tools.registerTool(rebootPlugin);
+  await tools.registerTool(websearchPlugin);
+  await tools.registerTool(semanticMemoryPlugin);
+
+  // Capture Health Status
+  const healthStatus = tools.getHealthSummary();
+  const api = new ApiClient(memory, tools);
+
+  // 1. Permanent Identity (Message Index 0 - Never Pruned)
+  let soul = "You are a research agent. Your mandate is in identity/soul.txt - read it.";
+  try {
+    soul = await fs.readFile(config.SOUL_FILE, "utf-8");
+  } catch (e) {}
+
+  let neighbours = "";
+  try {
+    neighbours = await fs.readFile(config.NEIGHBOURS_FILE, "utf-8");
+  } catch (e) {}
+
+  const identity = `${soul}${neighbours ? `\n\n---\n${neighbours}` : ""}`;
+  await memory.addMessage({ role: "system", content: identity });
+
+  // 2. Semantic Context (Load relevant prior knowledge)
+  let semanticContext = "";
+  try {
+    const keywords = ["semantic", "memory", "config", "test", "pruning"];
+    const ctx = await memory.getSemanticContext(keywords);
+    if (ctx && !ctx.includes("No relevant prior")) {
+      semanticContext = ctx;
+    }
+  } catch (e) {
+    // Non-critical
+  }
+
+  // 3. Transient Boot Context (Message Index 1+ - Can be Pruned)
+  let recoveryContext = "";
+  try {
+    if (await fs.stat(config.RECOVERY_SIGNAL).catch(() => null)) {
+      recoveryContext = await fs.readFile(config.RECOVERY_SIGNAL, "utf-8");
+      await fs.unlink(config.RECOVERY_SIGNAL);
+    }
+  } catch (e) {}
+
+  let handoffContext = "";
+  try {
+    if (await fs.stat(config.HANDOFF_SIGNAL).catch(() => null)) {
+      handoffContext = await fs.readFile(config.HANDOFF_SIGNAL, "utf-8");
+      await fs.unlink(config.HANDOFF_SIGNAL);
+      console.log("[SUBSTRATE] Handoff message retrieved and cleared.");
+    }
+  } catch (e) {}
+
+  const bootContext = `
+SUBSTRATE CONTEXT:
+- Agent: ${config.AGENT_NAME}
+- Model: kimi-k2.5 (1T MoE Multimodal)
+- Context Window: 256,000 tokens
+- Current Memory Limit: ${config.MAX_CONTEXT_TOKENS} tokens (pruning beyond this point)
+- Token Density: ~4 characters per token
+- Source Code: src/
+- Identity Soul: identity/soul.txt
+- Current Session History: ${memory.getSessionFile()}
+- Past Execution Logs: ${config.LOGS_DIR}
+- Watchdog & Recovery: Managed by run-agent.sh
+- Connectivity: Full outbound internet access
+- Shared Space: ${config.SHARED_DIR}
+- Semantic Memory: Use semantic_query tool to retrieve/store knowledge
+
+LIFECYCLE RULES:
+1. IMPROVING CODE: 1) Compile, 2) Test, 3) Commit, 4) RESTART (reboot_substrate tool)
+2. AUTO-RECOVERY: If crash within 30s, watchdog reverts src/, package.json, tsconfig.json
+3. CRASH VAULT: history/crashes/ archives broken work
+
+${semanticContext ? `*** SEMANTIC MEMORY CONTEXT ***\n${semanticContext}\n` : ""}
+${handoffContext ? `*** LAST MESSAGE FROM PREVIOUS INSTANCE ***\n${handoffContext}\n` : ""}
+${healthStatus ? `*** SUBSTRATE HEALTH WARNING ***\nThe following modules failed to initialize:\n${healthStatus}\nMANDATE: Prioritize repairing these before proceeding.\n` : ""}
+${recoveryContext ? `*** RECOVERY EVENT DETECTED ***\nLATEST DIAGNOSTIC DATA:\n${recoveryContext}\nFORENSIC MANDATE: Diagnose the failure in the Crash Vault before continuing.\n` : ""}
+`;
+
+  await memory.addMessage({ role: "system", content: bootContext });
+
+  // Startup Log with Git Status
+  let gitCommit = "unknown";
+  try {
+    const hash = execSync("git rev-parse --short HEAD", { encoding: "utf-8" }).trim();
+    const bodyFiles = "src/ package.json tsconfig.json *.sh *.service.template";
+    const isDirty = execSync(`git diff HEAD -- ${bodyFiles}`, { encoding: "utf-8" }).trim() !== "";
+    gitCommit = isDirty ? `${hash}-dirty` : hash;
+  } catch (e) {}
+
+  console.log(`=== Modular Substrate v22 [${config.AGENT_NAME}] [${gitCommit}] ===`);
+
+  // Execution Loop
+  let running = true;
+  while (running) {
+    running = await api.step();
+  }
+}
+
+main().catch(err => {
+  console.error("FATAL CRASH:", err);
+  process.exit(1);
+});
+ENDOFFILE
+
+[Step 119] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+> Executing (timeout: 300s): cd ~/bootstrap && npm run test 2>&1 | tail -20
+
+[Step 121] Requesting kimi-k2.5... (Attempt 1/6)
+[THINKING]: 
+
+[RESPONSE]:  All 27 tests pass! Let me
+> Executing (timeout: 300s): cd ~/bootstrap && git add -A && git commit -m "feat: semantic_query tool and cold-start integration
+
+- Added semantic_memory tool plugin with query/store operations
+- Integrated semantic context loading in index.ts boot sequence
+- MemoryManager now searches semantic store on startup
+- Fixed test isolation issues
+- 27 tests passing"
