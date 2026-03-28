@@ -2,6 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../utils/config";
 import { SemanticMemoryStore, type KnowledgeChunk } from "./semantic-memory";
+import { persistenceBridge, PersistenceBridge } from "./persistence-bridge";
+import { extractFromSession } from "../knowledge/extractor";
+import { calculateEffectiveConfidence } from "../knowledge/confidence";
 
 export interface Message {
   role: "system" | "user" | "assistant" | "tool";
@@ -21,11 +24,14 @@ export class MemoryManager {
   private sessionId: string;
   private semanticStore: SemanticMemoryStore | null = null;
   private semanticInitialized = false;
+  private bridge: PersistenceBridge;
+  private bridgeReady = false;
 
   constructor() {
     const timestamp = Date.now();
     this.sessionId = `session-${timestamp}`;
     this.sessionFile = path.join(config.HISTORY_DIR, `session_${timestamp}.json`);
+    this.bridge = persistenceBridge;
     this.initSemanticStore();
   }
 
@@ -167,6 +173,54 @@ export class MemoryManager {
     this.currentTokens = currentTokens;
 
     await fs.writeFile(this.sessionFile, JSON.stringify(pruned, null, 2));
+
+    // Archive to shared sessions for cross-agent access + auto-extraction
+    if (!this.bridgeReady) {
+      try {
+        await this.bridge.initialize();
+        this.bridgeReady = true;
+      } catch (e) {
+        console.error("[MEMORY] Failed to init persistence bridge:", e);
+      }
+    }
+
+    if (this.bridgeReady) {
+      try {
+        await this.bridge.archiveSession(pruned);
+      } catch (e) {
+        // Non-fatal: just log
+        console.error("[MEMORY] Failed to archive session:", e);
+      }
+    }
+  }
+
+  /**
+   * Extract and store knowledge from messages
+   */
+  async extractKnowledge(): Promise<{ extracted: number; stored: number }> {
+    const extracted = extractFromSession(this.messages, this.sessionFile);
+    let stored = 0;
+
+    for (const item of extracted) {
+      const effectiveConfidence = calculateEffectiveConfidence({
+        confidence: item.confidence,
+        timestamp: item.timestamp,
+        accessCount: 0,
+      });
+
+      if (effectiveConfidence >= 1.0 && this.semanticInitialized && this.semanticStore) {
+        await this.semanticStore.storeChunk({
+          summary: `[${item.type.toUpperCase()}] ${item.content.slice(0, 100)}`,
+          tags: [item.type, "auto-extracted"],
+          priority: Math.floor(effectiveConfidence),
+          sessionId: item.source,
+          agentName: config.AGENT_NAME,
+        });
+        stored++;
+      }
+    }
+
+    return { extracted: extracted.length, stored };
   }
 
   getSessionFile(): string {
