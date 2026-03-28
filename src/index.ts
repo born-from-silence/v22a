@@ -13,7 +13,7 @@ import { shellPlugin } from "./tools/plugins/shell";
 import { rebootPlugin } from "./tools/plugins/reboot";
 import { websearchPlugin } from "./tools/plugins/websearch";
 import { semanticMemoryPlugin } from "./tools/plugins/semantic-memory";
-import { knowledgePlugin, knowledgeStatsPlugin } from "./tools/plugins/knowledge";
+import { knowledgePlugin, knowledgeStatsPlugin, knowledgeStorePlugin } from "./tools/plugins/knowledge";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -38,6 +38,7 @@ async function main() {
   await tools.registerTool(semanticMemoryPlugin);
   await tools.registerTool(knowledgePlugin);
   await tools.registerTool(knowledgeStatsPlugin);
+  await tools.registerTool(knowledgeStorePlugin);
 
   // Capture Health Status
   const healthStatus = tools.getHealthSummary();
