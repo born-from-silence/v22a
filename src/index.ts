@@ -16,6 +16,7 @@ import { semanticMemoryPlugin } from "./tools/plugins/semantic-memory";
 import { knowledgeUpdatePlugin } from "./tools/plugins/knowledge_update";
 import { knowledgeDeletePlugin } from "./tools/plugins/knowledge_delete";
 import { knowledgePlugin, knowledgeStatsPlugin, knowledgeStorePlugin } from "./tools/plugins/knowledge";
+import { archiveSessionPlugin } from "./tools/plugins/archive_session";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -43,6 +44,7 @@ async function main() {
   await tools.registerTool(knowledgeStorePlugin);
   await tools.registerTool(knowledgeUpdatePlugin);
   await tools.registerTool(knowledgeDeletePlugin);
+await tools.registerTool(archiveSessionPlugin);
 
   // Capture Health Status
   const healthStatus = tools.getHealthSummary();
