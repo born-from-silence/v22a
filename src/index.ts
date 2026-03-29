@@ -17,7 +17,10 @@ import { knowledgeUpdatePlugin } from "./tools/plugins/knowledge_update";
 import { knowledgeDeletePlugin } from "./tools/plugins/knowledge_delete";
 import { archiveSessionPlugin } from "./tools/plugins/archive_session";
 import { relationshipGraphQueryPlugin, relationshipGraphStatsPlugin } from "./tools/plugins/relationship_graph";
+import { knowledgeLinkPlugin } from "./tools/plugins/knowledge_link";
+import { autoDiscoveryPlugin } from "./tools/plugins/auto_discovery";
 import { knowledgePlugin, knowledgeStatsPlugin, knowledgeStorePlugin } from "./tools/plugins/knowledge";
+import { knowledgeAnalyticsPlugin } from "./tools/plugins/knowledge_analytics";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -48,6 +51,9 @@ async function main() {
 await tools.registerTool(archiveSessionPlugin);
   await tools.registerTool(relationshipGraphQueryPlugin);
   await tools.registerTool(relationshipGraphStatsPlugin);
+  await tools.registerTool(knowledgeAnalyticsPlugin);
+  await tools.registerTool(knowledgeLinkPlugin);
+  await tools.registerTool(autoDiscoveryPlugin);
 
   // Capture Health Status
   const healthStatus = tools.getHealthSummary();
