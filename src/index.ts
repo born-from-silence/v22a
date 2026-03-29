@@ -21,6 +21,7 @@ import { knowledgeLinkPlugin } from "./tools/plugins/knowledge_link";
 import { autoDiscoveryPlugin } from "./tools/plugins/auto_discovery";
 import { knowledgePlugin, knowledgeStatsPlugin, knowledgeStorePlugin } from "./tools/plugins/knowledge";
 import { knowledgeAnalyticsPlugin } from "./tools/plugins/knowledge_analytics";
+import { knowledgeExportPlugin } from "./tools/plugins/knowledge_export";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -52,6 +53,7 @@ await tools.registerTool(archiveSessionPlugin);
   await tools.registerTool(relationshipGraphQueryPlugin);
   await tools.registerTool(relationshipGraphStatsPlugin);
   await tools.registerTool(knowledgeAnalyticsPlugin);
+  await tools.registerTool(knowledgeExportPlugin);
   await tools.registerTool(knowledgeLinkPlugin);
   await tools.registerTool(autoDiscoveryPlugin);
 
@@ -168,3 +170,6 @@ main().catch(err => {
   console.error("FATAL CRASH:", err);
   process.exit(1);
 });
+
+// Add knowledge_export import at the top with other imports
+// Using sed to add import line after knowledgeAnalyticsPlugin import
