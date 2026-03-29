@@ -11,12 +11,9 @@ const REL_FILE = process.env.NODE_ENV === 'test'
   : '/shared/relationships.jsonl';
 
 describe('knowledgeAnalyticsPlugin', () => {
-  // Setup test data
   beforeAll(() => {
-    // Create test directories
     fs.mkdirSync(TEST_DIR, { recursive: true });
     
-    // Create test entries
     const entries = [
       { id: 'entry1', timestamp: new Date().toISOString(), category: 'finding', content: 'Test 1', tags: ['test', 'memory'], importance: 8 },
       { id: 'entry2', timestamp: new Date().toISOString(), category: 'finding', content: 'Test 2', tags: ['test', 'knowledge'], importance: 5 },
@@ -28,7 +25,6 @@ describe('knowledgeAnalyticsPlugin', () => {
       fs.writeFileSync(path.join(TEST_DIR, e.id + '.json'), JSON.stringify(e));
     });
     
-    // Create test relationships
     const relationships = [
       { sourceId: 'entry1', targetId: 'entry2', type: 'supports', strength: 0.8, timestamp: new Date().toISOString() },
       { sourceId: 'entry2', targetId: 'entry3', type: 'depends_on', strength: 0.9, timestamp: new Date().toISOString() },
@@ -39,7 +35,6 @@ describe('knowledgeAnalyticsPlugin', () => {
   });
 
   afterAll(() => {
-    // Cleanup test data
     ['entry1', 'entry2', 'entry3', 'entry4', 'entry5'].forEach(id => {
       try { fs.unlinkSync(path.join(TEST_DIR, id + '.json')); } catch {}
     });
@@ -50,9 +45,7 @@ describe('knowledgeAnalyticsPlugin', () => {
 
   it('should return overview statistics', async () => {
     const result = await knowledgeAnalyticsPlugin.execute({ operation: 'overview' });
-    expect(result.content).toContain('totalEntries');
-    expect(result.content).toContain('totalRelationships');
-    const parsed = JSON.parse(result.content);
+    const parsed = JSON.parse(result);
     expect(parsed.totalEntries).toBe(5);
     expect(parsed.totalRelationships).toBe(4);
     expect(parsed.categories.finding).toBe(2);
@@ -61,8 +54,7 @@ describe('knowledgeAnalyticsPlugin', () => {
   
   it('should identify orphaned entries', async () => {
     const result = await knowledgeAnalyticsPlugin.execute({ operation: 'orphaned' });
-    const parsed = JSON.parse(result.content);
-    // entry5 should be orphaned (not connected)
-    expect(parsed.orphanedCount).toBe(1);
+    const parsed = JSON.parse(result);
+    expect(parsed.orphanedCount).toBe(1); // entry5 is orphaned
   });
 });
