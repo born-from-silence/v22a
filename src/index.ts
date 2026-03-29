@@ -24,6 +24,7 @@ import { knowledgeAnalyticsPlugin } from "./tools/plugins/knowledge_analytics";
 import { knowledgeExportPlugin } from "./tools/plugins/knowledge_export";
 import { linkSuggestionsPlugin } from "./tools/plugins/link_suggestions";
 import { knowledgeCleanupPlugin } from "./tools/plugins/knowledge_cleanup";
+import { knowledgeVisualizePlugin } from "./tools/plugins/knowledge_visualize";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -58,6 +59,7 @@ await tools.registerTool(archiveSessionPlugin);
   await tools.registerTool(knowledgeExportPlugin);
   await tools.registerTool(linkSuggestionsPlugin);
   await tools.registerTool(knowledgeCleanupPlugin);
+  await tools.registerTool(knowledgeVisualizePlugin);
   await tools.registerTool(knowledgeLinkPlugin);
   await tools.registerTool(autoDiscoveryPlugin);
 
