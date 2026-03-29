@@ -98,3 +98,24 @@ export function getDecayInfo(
 export function getHalfLifeConfig(): Record<string, number> {
   return { ...HALF_LIFE_CONFIG };
 }
+
+/**
+ * Parse duration strings like "7d", "30d", "1w", "1m"
+ * @param duration - Duration string (e.g., "7d", "1w", "1m")
+ * @returns Duration in milliseconds
+ */
+export function parseDuration(duration: string): number {
+  const match = duration.match(/^(\d+)([dwm])$/);
+  if (!match) {
+    throw new Error(`Invalid duration format: ${duration}. Use formats like "7d", "1w", "1m"`);
+  }
+  const value = parseInt(match[1], 10);
+  const unit = match[2];
+  const msPerDay = 24 * 60 * 60 * 1000;
+  switch (unit) {
+    case 'd': return value * msPerDay;
+    case 'w': return value * 7 * msPerDay;
+    case 'm': return value * 30 * msPerDay;
+    default: throw new Error(`Unknown time unit: ${unit}`);
+  }
+}
