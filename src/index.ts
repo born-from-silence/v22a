@@ -15,8 +15,8 @@ import { websearchPlugin } from "./tools/plugins/websearch";
 import { semanticMemoryPlugin } from "./tools/plugins/semantic-memory";
 import { knowledgeUpdatePlugin } from "./tools/plugins/knowledge_update";
 import { knowledgeDeletePlugin } from "./tools/plugins/knowledge_delete";
-import { knowledgePlugin, knowledgeStatsPlugin, knowledgeStorePlugin } from "./tools/plugins/knowledge";
 import { archiveSessionPlugin } from "./tools/plugins/archive_session";
+import { knowledgePlugin, knowledgeStatsPlugin, knowledgeStorePlugin } from "./tools/plugins/knowledge";
 
 async function main() {
   // --- TEST MODE SANDBOX ---

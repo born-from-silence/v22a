@@ -1,5 +1,5 @@
 import type { ToolPlugin } from "../manager";
-import { memoryManager as memory } from "../../core/memory";
+import { persistenceBridge } from "../../core/persistence-bridge";
 
 export const archiveSessionPlugin: ToolPlugin = {
   definition: {
@@ -21,7 +21,15 @@ export const archiveSessionPlugin: ToolPlugin = {
   execute: async (args: { summary?: string }): Promise<string> => {
     try {
       const summary = args.summary || `Session archived at ${new Date().toISOString()}`;
-      await memory.persist(summary);
+      
+      // Initialize bridge if needed
+      await persistenceBridge.initialize();
+      
+      // Archive to cross-agent storage
+      await persistenceBridge.archiveSession([
+        { role: "system", content: summary }
+      ]);
+      
       return JSON.stringify({
         status: "success",
         message: "Session archived successfully to cross-agent storage",
