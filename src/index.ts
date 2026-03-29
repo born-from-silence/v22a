@@ -171,5 +171,3 @@ main().catch(err => {
   process.exit(1);
 });
 
-// Add knowledge_export import at the top with other imports
-// Using sed to add import line after knowledgeAnalyticsPlugin import
