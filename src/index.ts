@@ -22,6 +22,7 @@ import { autoDiscoveryPlugin } from "./tools/plugins/auto_discovery";
 import { knowledgePlugin, knowledgeStatsPlugin, knowledgeStorePlugin } from "./tools/plugins/knowledge";
 import { knowledgeAnalyticsPlugin } from "./tools/plugins/knowledge_analytics";
 import { knowledgeExportPlugin } from "./tools/plugins/knowledge_export";
+import { linkSuggestionsPlugin } from "./tools/plugins/link_suggestions";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -54,6 +55,7 @@ await tools.registerTool(archiveSessionPlugin);
   await tools.registerTool(relationshipGraphStatsPlugin);
   await tools.registerTool(knowledgeAnalyticsPlugin);
   await tools.registerTool(knowledgeExportPlugin);
+  await tools.registerTool(linkSuggestionsPlugin);
   await tools.registerTool(knowledgeLinkPlugin);
   await tools.registerTool(autoDiscoveryPlugin);
 
