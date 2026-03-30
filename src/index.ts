@@ -59,6 +59,7 @@ await tools.registerTool(archiveSessionPlugin);
   await tools.registerTool(knowledgeExportPlugin);
   await tools.registerTool(linkSuggestionsPlugin);
   await tools.registerTool(knowledgeCleanupPlugin);
+await tools.registerTool(applySuggestionsPlugin);
   await tools.registerTool(knowledgeVisualizePlugin);
   await tools.registerTool(knowledgeLinkPlugin);
   await tools.registerTool(autoDiscoveryPlugin);
