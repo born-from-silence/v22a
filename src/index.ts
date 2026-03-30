@@ -24,6 +24,7 @@ import { knowledgeAnalyticsPlugin } from "./tools/plugins/knowledge_analytics";
 import { knowledgeExportPlugin } from "./tools/plugins/knowledge_export";
 import { linkSuggestionsPlugin } from "./tools/plugins/link_suggestions";
 import { knowledgeCleanupPlugin } from "./tools/plugins/knowledge_cleanup";
+import { applySuggestionsPlugin } from "./tools/plugins/apply_suggestions";
 import { knowledgeVisualizePlugin } from "./tools/plugins/knowledge_visualize";
 
 async function main() {

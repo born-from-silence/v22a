@@ -4,7 +4,7 @@
  * Automatically creates knowledge graph relationships based on suggestions from link_suggestions.
  * Supports batch modes: auto-apply above threshold, interactive review, selective apply.
  */
-import type { ToolPlugin, ToolRegistry } from "../manager";
+import type { ToolPlugin } from "../manager";
 import { PersistentMemory } from "../../core/persistent_memory";
 
 const persistentMemory = new PersistentMemory();
@@ -12,7 +12,7 @@ const persistentMemory = new PersistentMemory();
 interface Suggestion {
   sourceId: string;
   targetId: string;
-  suggestedRelation: string;
+  suggestedRelation: "depends_on" | "causes" | "fixes" | "relates_to" | "implements";
   score: number;
   reason: string;
 }
@@ -42,7 +42,7 @@ function inferRelation(
   }
   
   if (type1 === "decision" && type2 === "finding") {
-    return { relation: "follows_from" as any, reason: "decision follows from finding" };
+    return { relation: "relates_to", reason: "decision follows from finding" };
   }
   
   if (type1 === "finding" && type2 === "decision") {
@@ -90,7 +90,7 @@ export const applySuggestionsPlugin: ToolPlugin = {
     },
   },
   
-  execute: async (args: any, registry?: ToolRegistry) => {
+  execute: async (args: any) => {
     try {
       await persistentMemory.initialize();
       
@@ -194,22 +194,12 @@ export const applySuggestionsPlugin: ToolPlugin = {
       }
       
       if (mode === "apply" || mode === "auto") {
-        // Create links using knowledge_link tool if available
+        // Create links
         const linksToCreate = mode === "auto" 
           ? suggestions.filter(s => s.score >= threshold) 
           : suggestions.slice(0, maxLinks);
         
         const actualLinks: any[] = [];
-        
-        // Try to use knowledge_link tool if registry is available
-        let knowledgeLinkTool: any;
-        if (registry) {
-          try {
-            knowledgeLinkTool = await registry.getTool("knowledge_link");
-          } catch {
-            // knowledge_link not available
-          }
-        }
         
         for (const sug of linksToCreate) {
           try {
@@ -239,22 +229,6 @@ export const applySuggestionsPlugin: ToolPlugin = {
             await persistentMemory.updateEntry(sug.sourceId, {
               tags: [...linkTags, linkTag],
             });
-            
-            // If knowledge_link tool available, also create formal relationship
-            if (knowledgeLinkTool) {
-              try {
-                await knowledgeLinkTool.execute({
-                  action: "link",
-                  sourceId: sug.sourceId,
-                  targetId: sug.targetId,
-                  relation: sug.suggestedRelation,
-                  strength: Math.round(sug.score * 10),
-                  description: sug.reason,
-                });
-              } catch {
-                // Silent fail - we already updated tags
-              }
-            }
             
             actualLinks.push(linkData);
             results.created++;
