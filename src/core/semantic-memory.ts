@@ -265,7 +265,7 @@ export class SemanticMemoryStore {
 
   async summarizeAndStore(messages: Message[], sessionId: string, agentName: string): Promise<string | null> {
     if (messages.length === 0) return null;
-    const content = messages.filter(m => m.content?.length > 10).map(m => m.content).join("\n\n").slice(0, 5000);
+    const content = messages.filter(m => (m.content?.length || 0) > 10).map(m => m.content).join("\n\n").slice(0, 5000);
     if (content.length < 100) return null;
 
     const tags = new Set<string>();
