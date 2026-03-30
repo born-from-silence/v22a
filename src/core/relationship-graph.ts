@@ -71,13 +71,33 @@ export class RelationshipGraph {
       // Load relationship index
       this.nodeRelationships = new Map(
         Object.entries(parsed.nodeRelationships || {}).map(([k, v]) => [
-          k, 
+          k,
           new Set(v as string[])
         ])
       );
     } catch {
       // Fresh start
       this.nodeRelationships = new Map();
+    }
+    // Load all relationships from disk
+    await this.loadRelationships();
+  }
+
+  private async loadRelationships(): Promise<void> {
+    try {
+      const content = await fs.readFile(this.relationshipsFile, "utf-8");
+      const lines = content.split("\n").filter(Boolean);
+
+      for (const line of lines) {
+        try {
+          const rel: Relationship = JSON.parse(line);
+          this.inMemoryRelationships.set(rel.id, rel);
+        } catch {
+          // Skip invalid lines
+        }
+      }
+    } catch {
+      // Fresh start - relationships file does not exist yet
     }
   }
   
