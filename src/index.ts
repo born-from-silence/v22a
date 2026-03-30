@@ -30,6 +30,7 @@ import contextCompressorPlugin from "./tools/plugins/context_compressor";
 import { knowledgeVisualizePlugin } from "./tools/plugins/knowledge_visualize";
 import { knowledgePathAnalysisPlugin } from "./tools/plugins/knowledge_path_analysis";
 import { bootContextPlugin } from "./tools/plugins/boot_context";
+import { autoCompressorPlugin } from "./tools/plugins/auto_compressor";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -69,6 +70,7 @@ await tools.registerTool(applySuggestionsPlugin);
   await tools.registerTool(knowledgeVisualizePlugin);
 await tools.registerTool(knowledgePathAnalysisPlugin);
 await tools.registerTool(bootContextPlugin);
+await tools.registerTool(autoCompressorPlugin);
   await tools.registerTool(knowledgeLinkPlugin);
   await tools.registerTool(autoDiscoveryPlugin);
 await tools.registerTool(autoLinkPlugin);
