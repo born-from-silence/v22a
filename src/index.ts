@@ -19,6 +19,7 @@ import { archiveSessionPlugin } from "./tools/plugins/archive_session";
 import { relationshipGraphQueryPlugin, relationshipGraphStatsPlugin } from "./tools/plugins/relationship_graph";
 import { knowledgeLinkPlugin } from "./tools/plugins/knowledge_link";
 import { autoDiscoveryPlugin } from "./tools/plugins/auto_discovery";
+import { autoLinkPlugin } from "./tools/plugins/auto_link";
 import { knowledgePlugin, knowledgeStatsPlugin, knowledgeStorePlugin } from "./tools/plugins/knowledge";
 import { knowledgeAnalyticsPlugin } from "./tools/plugins/knowledge_analytics";
 import { knowledgeExportPlugin } from "./tools/plugins/knowledge_export";
@@ -66,6 +67,7 @@ await tools.registerTool(applySuggestionsPlugin);
   await tools.registerTool(knowledgeVisualizePlugin);
   await tools.registerTool(knowledgeLinkPlugin);
   await tools.registerTool(autoDiscoveryPlugin);
+await tools.registerTool(autoLinkPlugin);
 
   // Capture Health Status
   const healthStatus = tools.getHealthSummary();
