@@ -1,9 +1,10 @@
 /**
  * Boot Context Reconstructor
- * 
+ *
  * Rebuilds working memory (L1) from semantic memory (L3) on cold start.
  * This bridges the gap between persistent session summaries and active work context.
  */
+
 import type { Message } from "./memory";
 import { semanticMemoryStore } from "./semantic-memory";
 
@@ -51,10 +52,13 @@ export interface BootContextResult {
 
 export class BootContextReconstructor {
   private config: BootContextConfig;
+  private initialized = false;
 
   constructor(config: Partial<BootContextConfig> = {}) {
     // Apply limits
-    const maxSessions = config.maxSessions ? Math.min(config.maxSessions, 10) : DEFAULT_CONFIG.maxSessions;
+    const maxSessions = config.maxSessions
+      ? Math.min(config.maxSessions, 10)
+      : DEFAULT_CONFIG.maxSessions;
     this.config = {
       ...DEFAULT_CONFIG,
       ...config,
@@ -63,10 +67,21 @@ export class BootContextReconstructor {
   }
 
   /**
+   * Ensure semantic memory is initialized
+   */
+  private async ensureInitialized(): Promise<void> {
+    if (!this.initialized) {
+      await semanticMemoryStore.initialize();
+      this.initialized = true;
+    }
+  }
+
+  /**
    * Query for session summaries (matching ANY of the provided tags)
    * Changed from requiring ALL tags to ANY tag for better flexibility
    */
   async querySessions(filterTags?: string[]): Promise<any[]> {
+    await this.ensureInitialized();
     const allChunks = await semanticMemoryStore.query({
       keywords: [],
       limit: 100,
@@ -77,9 +92,8 @@ export class BootContextReconstructor {
     if (!filterTags || filterTags.length === 0) {
       return allChunks;
     }
-
-    return allChunks.filter(chunk =>
-      chunk.tags.some((t: string) => filterTags.includes(t))
+    return allChunks.filter((chunk) =>
+      chunk.tags?.some((t: string) => filterTags.includes(t))
     );
   }
 
@@ -87,6 +101,7 @@ export class BootContextReconstructor {
    * Query for key events (matching ANY of the provided tags)
    */
   async queryEvents(filterTags?: string[]): Promise<any[]> {
+    await this.ensureInitialized();
     const allChunks = await semanticMemoryStore.query({
       keywords: [],
       limit: this.config.maxSessions * this.config.maxEventsPerSession * 2,
@@ -96,9 +111,8 @@ export class BootContextReconstructor {
     if (!filterTags || filterTags.length === 0) {
       return allChunks;
     }
-
-    return allChunks.filter(chunk =>
-      chunk.tags.some((t: string) => filterTags.includes(t))
+    return allChunks.filter((chunk) =>
+      chunk.tags?.some((t: string) => filterTags.includes(t))
     );
   }
 
@@ -107,12 +121,14 @@ export class BootContextReconstructor {
    */
   async reconstruct(): Promise<BootContextResult> {
     try {
+      await this.ensureInitialized();
+      
       // Query for recent session summaries (tagged as session-summary OR compression)
       const sessionChunks = await this.querySessions([
         "session-summary",
         "compression",
         "key-event",
-        "extracted-events"
+        "extracted-events",
       ]);
 
       // Also query for key events if enabled
@@ -124,7 +140,7 @@ export class BootContextReconstructor {
           "finding",
           "milestone",
           "error",
-          "task"
+          "task",
         ]);
       }
 
@@ -149,7 +165,11 @@ export class BootContextReconstructor {
         const session = sessionMap.get(sessionId);
         if (session && session.keyEvents.length < this.config.maxEventsPerSession) {
           session.keyEvents.push({
-            type: event.tags?.find((t: string) => !["key-event", "decision", "finding", "milestone", "error", "task"].includes(t)) || "event",
+            type:
+              event.tags?.find(
+                (t: string) =>
+                  !["key-event", "decision", "finding", "milestone", "error", "task"].includes(t)
+              ) || "event",
             content: event.summary,
             importance: event.priority || 5,
           });
@@ -181,7 +201,7 @@ export class BootContextReconstructor {
         success: true,
         sessions,
         totalSessions: sessions.length,
-        totalEvents: sessions.reduce((sum, s) => sum + s.keyEvents.length, 0),
+        totalEvents: eventChunks.length,
         contextLength: truncated.length,
         formattedContext: truncated,
       };
@@ -224,7 +244,9 @@ export class BootContextReconstructor {
     }
 
     lines.push("=== END PRIOR CONTEXT ===");
-    lines.push("Use the prior context above to understand what was accomplished and continue seamlessly.");
+    lines.push(
+      "Use the prior context above to understand what was accomplished and continue seamlessly."
+    );
 
     return lines.join("\n");
   }
@@ -237,7 +259,6 @@ export class BootContextReconstructor {
     if (!result.success || result.totalSessions === 0) {
       return null;
     }
-
     return {
       role: "system",
       content: result.formattedContext,
@@ -252,15 +273,12 @@ export class BootContextReconstructor {
     if (!result.success || result.totalSessions === 0) {
       return "No prior session context available.";
     }
-
     const lines: string[] = [
       `Prior work: ${result.totalSessions} sessions, ${result.totalEvents} key events`,
     ];
-
     for (const session of result.sessions.slice(0, 2)) {
       lines.push(`- ${session.agentName}: ${session.summary.slice(0, 80)}...`);
     }
-
     return lines.join("\n");
   }
 
