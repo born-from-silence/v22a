@@ -295,3 +295,6 @@ export class SemanticMemoryStore {
     return lines.join("\n");
   }
 }
+
+// Singleton instance
+export const semanticMemoryStore = new SemanticMemoryStore("knowledge");

@@ -25,6 +25,7 @@ import { knowledgeExportPlugin } from "./tools/plugins/knowledge_export";
 import { linkSuggestionsPlugin } from "./tools/plugins/link_suggestions";
 import { knowledgeCleanupPlugin } from "./tools/plugins/knowledge_cleanup";
 import { applySuggestionsPlugin } from "./tools/plugins/apply_suggestions";
+import contextCompressorPlugin from "./tools/plugins/context_compressor";
 import { knowledgeVisualizePlugin } from "./tools/plugins/knowledge_visualize";
 
 async function main() {
@@ -54,6 +55,7 @@ async function main() {
   await tools.registerTool(knowledgeUpdatePlugin);
   await tools.registerTool(knowledgeDeletePlugin);
 await tools.registerTool(archiveSessionPlugin);
+await tools.registerTool(contextCompressorPlugin);
   await tools.registerTool(relationshipGraphQueryPlugin);
   await tools.registerTool(relationshipGraphStatsPlugin);
   await tools.registerTool(knowledgeAnalyticsPlugin);
