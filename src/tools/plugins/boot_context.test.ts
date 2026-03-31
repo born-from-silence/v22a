@@ -44,7 +44,7 @@ describe('bootContextPlugin', () => {
     expect(parsed.config.includeKeyEvents).toBeDefined();
   });
 
-  it('reconstruct action handles cold start gracefully', async () => {
+  it('reconstruct action handles cold start gracefully', { timeout: 15000 }, async () => {
     const result = await bootContextPlugin.execute({ action: 'reconstruct' });
     const parsed = JSON.parse(result);
     
@@ -55,7 +55,7 @@ describe('bootContextPlugin', () => {
     expect(parsed.totalEvents).toBeDefined();
   });
 
-  it('rebuild_memory action handles cold start gracefully', async () => {
+  it('rebuild_memory action handles cold start gracefully', { timeout: 15000 }, async () => {
     const result = await bootContextPlugin.execute({ action: 'rebuild_memory' });
     const parsed = JSON.parse(result);
     

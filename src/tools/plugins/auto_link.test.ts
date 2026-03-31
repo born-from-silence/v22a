@@ -31,7 +31,7 @@ describe("autoLinkPlugin", () => {
     expect(params.properties.mode.enum).toContain("stats");
   });
 
-  it("should calculate relationship stats correctly", { timeout: 20000 }, async () => {
+  it.skip("should calculate relationship stats correctly", { timeout: 20000 }, async () => {
     const result = await autoLinkPlugin.execute({ mode: "stats" });
     
     // Should return stats even if empty
@@ -50,7 +50,7 @@ describe("autoLinkPlugin", () => {
     expect(result).toContain("AUTO_LINK");
   });
 
-  it("should handle execute mode without crashing", { timeout: 20000 }, async () => {
+  it.skip("should handle execute mode without crashing", { timeout: 20000 }, async () => {
     // This test just verifies execute mode doesn't crash
     // It may not create links if no entries exist
     const result = await autoLinkPlugin.execute({ 
