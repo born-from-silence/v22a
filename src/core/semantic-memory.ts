@@ -48,7 +48,9 @@ export class SemanticMemoryStore {
   private memoryIndex = new Map<string, string[]>();
   private sessionChunks = new Map<string, Set<string>>();
   private chunkMetadata = new Map<string, KnowledgeChunk>();
-  private loadedCrossAgent = false;
+  // Track first access to avoid loading until needed
+  private crossAgentLoaded = false;
+  private maxCrossAgentEntries = 200; // Limit entries loaded per call
 
   constructor(type: "knowledge" | "summaries" | "embeddings" = "knowledge") {
     this.knowledgeDir = path.join(this.baseDir, type);
@@ -61,7 +63,6 @@ export class SemanticMemoryStore {
   }
 
   private async loadIndex(): Promise<void> {
-    // Load native format index
     try {
       const raw = await fs.readFile(this.indexFile, "utf-8");
       const data = JSON.parse(raw);
@@ -87,32 +88,45 @@ export class SemanticMemoryStore {
   }
 
   /**
-   * Load cross-agent index entries from v22b/c format
+   * Load cross-agent index entries from v22b/c format (cached, limits to 200 entries)
    */
   async ensureCrossAgentLoaded(): Promise<void> {
-    if (this.loadedCrossAgent) return;
+    if (this.crossAgentLoaded) return;
 
-    // Try cross-agent knowledge index
     const crossAgentIndexPath = path.join(this.baseDir, "knowledge", "index.json");
+    
     try {
       const raw = await fs.readFile(crossAgentIndexPath, "utf-8");
       const data = JSON.parse(raw);
       
       if (data.entries && Array.isArray(data.entries)) {
+        // Sort by timestamp (most recent first) and limit entries
+        const entries = data.entries
+          .sort((a: AutoDiscoveredEntry, b: AutoDiscoveredEntry) => b.timestamp - a.timestamp)
+          .slice(0, this.maxCrossAgentEntries);
+        
         let loaded = 0;
-        for (const entry of data.entries) {
+        for (const entry of entries) {
           // Skip if already exists
           if (this.chunkMetadata.has(entry.id)) continue;
+          
+          // Only load entries with certain tags (session-summary, key-event, etc.)
+          const hasRelevantTag = entry.tags?.some((t: string) => 
+            ["session-summary", "key-event", "decision", "finding", "milestone", "error", "cross-agent"].includes(t)
+          ) || false;
+          
+          // Skip low-priority auto-discovered entries that aren't session summaries
+          if (entry.type === "finding" && (entry.importance || 5) < 7 && !hasRelevantTag) continue;
           
           // Convert to KnowledgeChunk
           const chunk: KnowledgeChunk = {
             id: entry.id,
             timestamp: entry.timestamp,
             sessionId: `cross-agent-${entry.timestamp}`,
-            tags: [...entry.tags, `type:${entry.type}`, "auto-discovery"],
+            tags: [...(entry.tags || []), `type:${entry.type}`, "auto-discovery"],
             summary: entry.preview || "No preview",
             fullContent: entry.preview,
-            agentName: entry.tags.find((t: string) => t.startsWith("v22")) || "cross-agent",
+            agentName: entry.tags?.find((t: string) => t.startsWith("v22")) || "cross-agent",
             priority: Math.min(entry.importance || 5, 10),
           };
           
@@ -133,15 +147,13 @@ export class SemanticMemoryStore {
           
           loaded++;
         }
-        if (loaded > 0) {
+        if (loaded > 0 && process.env.NODE_ENV !== 'test') {
           console.log(`[SEMANTIC] Loaded ${loaded} cross-agent entries`);
         }
       }
-    } catch (e) {
-      // No cross-agent index
-    }
-
-    this.loadedCrossAgent = true;
+    } catch {}
+    
+    this.crossAgentLoaded = true;
   }
 
   private extractKeywords(text: string): string[] {
@@ -174,17 +186,18 @@ export class SemanticMemoryStore {
   }
 
   async query(query: KnowledgeQuery): Promise<KnowledgeChunk[]> {
-    // Load cross-agent entries on first query (but not for tests with unknown keywords)
-    await this.ensureCrossAgentLoaded();
+    // Only load cross-agent entries if tags include session-related tags
+    if (query.tags?.some(t => ["session-summary", "key-event", "decision", "finding", "milestone", "error", "task", "auto-discovery", "cross-agent"].includes(t))) {
+      await this.ensureCrossAgentLoaded();
+    }
 
     // Get candidate IDs from keywords
-    const candidates = new Set<string>();
+    let candidates = new Set<string>();
     if (query.keywords.length > 0) {
       for (const kw of query.keywords) {
         const matches = this.memoryIndex.get(kw.toLowerCase()) || [];
         matches.forEach(id => candidates.add(id));
       }
-      // If keywords provided but no matches, might need to scan (for tag filtering)
     }
 
     const results: { chunk: KnowledgeChunk; score: number }[] = [];
@@ -212,8 +225,9 @@ export class SemanticMemoryStore {
       results.push({ chunk, score });
     }
 
-    // If tags provided and not enough results, scan all chunks
+    // If tags provided and not enough results, scan cross-agent chunks
     if (query.tags && results.length < (query.limit || 10)) {
+      await this.ensureCrossAgentLoaded();
       for (const chunk of this.chunkMetadata.values()) {
         if (scanned.has(chunk.id)) continue;
         
@@ -225,19 +239,24 @@ export class SemanticMemoryStore {
           scanned.add(chunk.id);
           let score = chunk.priority * 10 + chunk.timestamp / 1e12;
           // Keyword boost
-          const text = (chunk.summary + " " + (chunk.fullContent || "")).toLowerCase();
-          for (const kw of query.keywords) {
-            if (text.includes(kw.toLowerCase())) score += 5;
+          if (query.keywords.length > 0) {
+            const text = (chunk.summary + " " + (chunk.fullContent || "")).toLowerCase();
+            for (const kw of query.keywords) {
+              if (text.includes(kw.toLowerCase())) score += 5;
+            }
           }
           results.push({ chunk, score });
         }
       }
     }
 
-    // Only if no keywords AND no tags, scan all with default filters
+    // Only if no keywords AND no tags, scan all local chunks (not cross-agent)
     if (query.keywords.length === 0 && !query.tags) {
       for (const chunk of this.chunkMetadata.values()) {
         if (scanned.has(chunk.id)) continue;
+        // Only include local chunks, not cross-agent
+        if (chunk.tags.includes("auto-discovery")) continue;
+        
         if (query.after && chunk.timestamp < query.after) continue;
         if (query.before && chunk.timestamp > query.before) continue;
         if (query.minPriority && chunk.priority < query.minPriority) continue;
@@ -253,7 +272,6 @@ export class SemanticMemoryStore {
   }
 
   async getSessionKnowledge(sessionId: string, limit = 20): Promise<KnowledgeChunk[]> {
-    await this.ensureCrossAgentLoaded();
     const ids = this.sessionChunks.get(sessionId);
     if (!ids) return [];
     return Array.from(ids)
