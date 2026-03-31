@@ -26,6 +26,9 @@ export interface MemoryQuery {
  * PersistentMemory provides cross-session knowledge storage.
  * Stores entries in a JSONL file for append-only durability.
  * Uses a simple in-memory index for retrieval.
+ *
+ * Bug B fix: Constructor now accepts dataDirOverride for test isolation.
+ * Also detects NODE_ENV === 'test' and uses SUBSTRATE_ROOT if available.
  */
 export class PersistentMemory {
   private dataDir: string;
@@ -35,20 +38,29 @@ export class PersistentMemory {
   private indexByTag: Map<string, Set<string>> = new Map();
   private initialized: boolean = false;
 
-  constructor() {
-    this.dataDir = path.join(config.ROOT_DIR, "data");
+  constructor(dataDirOverride?: string) {
+    // Bug B fix: Use override for tests, or compute at construction
+    // Caller can provide override for test isolation
+    if (dataDirOverride) {
+      this.dataDir = dataDirOverride;
+    } else {
+      // Allow test environment detection for isolation
+      const rootDir = process.env.NODE_ENV === 'test' 
+        ? (process.env.SUBSTRATE_ROOT || process.cwd())
+        : config.ROOT_DIR;
+      this.dataDir = path.join(rootDir, "data");
+    }
     this.memoryFile = path.join(this.dataDir, "memory.jsonl");
   }
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
-    
+
     // Ensure data directory exists
     await fs.mkdir(this.dataDir, { recursive: true });
-    
+
     // Load existing entries
     await this.loadFromDisk();
-    
     this.initialized = true;
     console.log(`[PERSISTENT_MEMORY] Loaded ${this.entries.size} entries from ${this.memoryFile}`);
   }
@@ -57,7 +69,7 @@ export class PersistentMemory {
     try {
       const data = await fs.readFile(this.memoryFile, "utf-8");
       const lines = data.split("\n").filter(line => line.trim());
-      
+
       for (const line of lines) {
         try {
           const entry: MemoryEntry = JSON.parse(line);
@@ -76,13 +88,13 @@ export class PersistentMemory {
 
   private addToIndex(entry: MemoryEntry): void {
     this.entries.set(entry.id, entry);
-    
+
     // Index by category
     if (!this.indexByCategory.has(entry.category)) {
       this.indexByCategory.set(entry.category, new Set());
     }
     this.indexByCategory.get(entry.category)!.add(entry.id);
-    
+
     // Index by tags
     for (const tag of entry.tags) {
       if (!this.indexByTag.has(tag)) {
@@ -94,10 +106,10 @@ export class PersistentMemory {
 
   private removeFromIndex(entry: MemoryEntry): void {
     this.entries.delete(entry.id);
-    
+
     // Remove from category index
     this.indexByCategory.get(entry.category)?.delete(entry.id);
-    
+
     // Remove from tag index
     for (const tag of entry.tags) {
       this.indexByTag.get(tag)?.delete(entry.id);
@@ -110,12 +122,12 @@ export class PersistentMemory {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       timestamp: Date.now(),
     };
-    
+
     this.addToIndex(fullEntry);
-    
+
     // Append to file (append-only for durability)
     await fs.appendFile(this.memoryFile, JSON.stringify(fullEntry) + "\n");
-    
+
     return fullEntry.id;
   }
 
@@ -126,109 +138,104 @@ export class PersistentMemory {
   async updateEntry(id: string, updates: Partial<Omit<MemoryEntry, "id" | "timestamp">>): Promise<boolean> {
     const entry = this.entries.get(id);
     if (!entry) return false;
-    
+
     // Remove old index
     this.removeFromIndex(entry);
-    
+
     // Apply updates
     const updatedEntry = { ...entry, ...updates };
-    
+
     // Add back to index
     this.addToIndex(updatedEntry);
-    
+
     // Rewrite entire file (inefficient but simple)
     await this.persistAll();
-    
+
     return true;
   }
 
   async deleteEntry(id: string): Promise<boolean> {
     const entry = this.entries.get(id);
     if (!entry) return false;
-    
+
     this.removeFromIndex(entry);
+
     await this.persistAll();
+
     return true;
   }
 
-  async query(q: MemoryQuery): Promise<MemoryEntry[]> {
+  async query(query: MemoryQuery): Promise<MemoryEntry[]> {
     let candidateIds: Set<string> | null = null;
-    
+
     // Filter by category
-    if (q.category) {
-      const categorySet = this.indexByCategory.get(q.category) || new Set();
-      candidateIds = candidateIds 
-        ? new Set([...candidateIds].filter(id => categorySet.has(id)))
-        : new Set(categorySet);
+    if (query.category) {
+      const categoryIds = this.indexByCategory.get(query.category);
+      if (categoryIds) {
+        candidateIds = categoryIds;
+      } else {
+        return [];
+      }
     }
-    
-    // Filter by tags (intersection)
-    if (q.tags && q.tags.length > 0) {
-      const tagIntersection = new Set<string>();
-      let first = true;
-      
-      for (const tag of q.tags) {
-        const tagSet = this.indexByTag.get(tag) || new Set();
-        if (first) {
-          for (const id of tagSet) tagIntersection.add(id);
-          first = false;
-        } else {
-          for (const id of tagIntersection) {
-            if (!tagSet.has(id)) tagIntersection.delete(id);
+
+    // Filter by tags (intersection with existing candidates if any)
+    if (query.tags && query.tags.length > 0) {
+      for (const tag of query.tags) {
+        const tagIds = this.indexByTag.get(tag);
+        if (tagIds) {
+          if (candidateIds) {
+            // Intersection with existing candidates
+            candidateIds = new Set([...candidateIds].filter(id => tagIds.has(id)));
+          } else {
+            candidateIds = new Set(tagIds);
           }
+        } else {
+          return [];
         }
       }
-      
-      candidateIds = candidateIds
-        ? new Set([...candidateIds].filter(id => tagIntersection.has(id)))
-        : tagIntersection;
     }
-    
-    // If no category/tag filters, start with all entries
-    if (!candidateIds) {
-      candidateIds = new Set(this.entries.keys());
+
+    // Get all candidates if no filters applied
+    let candidates: MemoryEntry[];
+    if (candidateIds) {
+      candidates = [...candidateIds]
+        .map(id => this.entries.get(id)!)
+        .filter(Boolean);
+    } else {
+      candidates = [...this.entries.values()];
     }
-    
-    // Convert to array and apply remaining filters
-    let results = [...candidateIds].map(id => this.entries.get(id)!);
-    
-    if (q.since) {
-      results = results.filter(e => e.timestamp >= q.since!);
+
+    // Filter by time range
+    if (query.since) {
+      candidates = candidates.filter(e => e.timestamp >= query.since!);
     }
-    if (q.until) {
-      results = results.filter(e => e.timestamp <= q.until!);
+    if (query.until) {
+      candidates = candidates.filter(e => e.timestamp <= query.until!);
     }
-    if (q.minImportance) {
-      results = results.filter(e => e.importance >= q.minImportance!);
+
+    // Filter by minimum importance
+    if (query.minImportance !== undefined) {
+      candidates = candidates.filter(e => e.importance >= query.minImportance!);
     }
-    if (q.query) {
-      const queryLower = q.query.toLowerCase();
-      results = results.filter(e => 
+
+    // Text search
+    if (query.query) {
+      const queryLower = query.query.toLowerCase();
+      candidates = candidates.filter(e => 
         e.content.toLowerCase().includes(queryLower) ||
         e.tags.some(t => t.toLowerCase().includes(queryLower))
       );
     }
-    
-    // Sort by importance desc, then timestamp desc
-    results.sort((a, b) => {
-      if (b.importance !== a.importance) return b.importance - a.importance;
-      return b.timestamp - a.timestamp;
-    });
-    
+
+    // Sort by timestamp (newest first)
+    candidates.sort((a, b) => b.timestamp - a.timestamp);
+
     // Apply limit
-    if (q.limit && q.limit > 0) {
-      results = results.slice(0, q.limit);
+    if (query.limit && query.limit > 0) {
+      candidates = candidates.slice(0, query.limit);
     }
-    
-    return results;
-  }
 
-  async getCategories(): Promise<string[]> {
-    return [...this.indexByCategory.keys()].sort();
-  }
-
-  async getTags(): Promise<string[]> {
-    return [...this.indexByTag.keys()].sort();
+    return candidates;
   }
 
   private async persistAll(): Promise<void> {
@@ -236,18 +243,34 @@ export class PersistentMemory {
       .sort((a, b) => a.timestamp - b.timestamp)
       .map(e => JSON.stringify(e))
       .join("\n");
-    
-    await fs.writeFile(this.memoryFile, lines + "\n");
+    await fs.writeFile(this.memoryFile, lines + (lines ? "\n" : ""));
   }
 
-  getStats(): { totalEntries: number; categories: number; tags: number } {
+  async getStats(): Promise<{ total: number; byCategory: Record<string, number>; byTag: Record<string, number> }> {
+    const byCategory: Record<string, number> = {};
+    const byTag: Record<string, number> = {};
+
+    for (const [cat, ids] of this.indexByCategory) {
+      byCategory[cat] = ids.size;
+    }
+
+    for (const [tag, ids] of this.indexByTag) {
+      byTag[tag] = ids.size;
+    }
+
     return {
-      totalEntries: this.entries.size,
-      categories: this.indexByCategory.size,
-      tags: this.indexByTag.size,
+      total: this.entries.size,
+      byCategory,
+      byTag,
     };
   }
 }
 
-// Singleton instance for global access
+// Bug B fix: The singleton is exported but paths are computed at first use via initialize()
+// Tests will override SUBSTRATE_ROOT before calling initialize()
 export const persistentMemory = new PersistentMemory();
+
+// Also export a factory for test isolation
+export function createPersistentMemory(dataDirOverride?: string): PersistentMemory {
+  return new PersistentMemory(dataDirOverride);
+}

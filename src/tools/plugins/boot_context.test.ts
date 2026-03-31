@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { bootContextPlugin } from './boot_context.js';
+import { bootContextPlugin } from './boot_context';
 
 describe('bootContextPlugin', () => {
   it('exists with the correct name', () => {

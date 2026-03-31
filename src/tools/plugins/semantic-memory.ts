@@ -67,7 +67,8 @@ export const semanticMemoryPlugin: ToolPlugin = {
 
     if (args.operation === "store") {
       if (!args.summary) return "Error: summary required for store";
-      const id = await s.storeChunk({
+      const id = await s.store({
+        timestamp: Date.now(),
         sessionId: `session-${Date.now()}`,
         tags: args.tags || args.keywords || ["manual"],
         summary: args.summary,
