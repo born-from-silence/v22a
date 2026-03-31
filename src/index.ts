@@ -31,6 +31,7 @@ import { knowledgeVisualizePlugin } from "./tools/plugins/knowledge_visualize";
 import { knowledgePathAnalysisPlugin } from "./tools/plugins/knowledge_path_analysis";
 import { bootContextPlugin } from "./tools/plugins/boot_context";
 import { autoCompressorPlugin } from "./tools/plugins/auto_compressor";
+import { knowledgeSynthesizePlugin } from "./tools/plugins/knowledge_synthesize";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
