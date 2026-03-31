@@ -293,7 +293,11 @@ export class SemanticMemoryStore {
         if (tagIds.size > 0) {
           if (candidateIds) {
             // Intersection with existing candidates
-            candidateIds = new Set([...candidateIds].filter(id => tagIds.has(id)));
+            const intersection = new Set<string>();
+            candidateIds.forEach((id: string) => {
+              if (tagIds.has(id)) intersection.add(id);
+            });
+            candidateIds = intersection;
           } else {
             candidateIds = tagIds;
           }

@@ -125,7 +125,7 @@ export class MemoryManager {
       console.log(`[MEMORY] Summarizing ${messagesToSummarize.length} pruned messages`);
       try {
         await this.semanticStore.summarizeAndStore(
-          messagesToSummarize,
+          messagesToSummarize.filter((m): m is Extract<Message, { content: string }> => typeof m.content === "string"),
           this.sessionId,
           config.AGENT_NAME || "unknown"
         );
